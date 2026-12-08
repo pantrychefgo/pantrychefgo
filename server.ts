@@ -225,4 +225,58 @@ app.post("/api/recipes/open", async (req, res, next) => {
     if (!content) throw new HttpError(404, "not_found", "Recipe not found.");
     const summary = await accountSummary(user);
     if (summary.state === "none") throw new HttpError(402, "subscription_required", "Start your free month to see recipes.");
-    res.json(content);
+    res.json(content);  } catch (err) { next(err); }
+});
+
+app.post("/api/world-recipes/open", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const recipe = await getWorldRecipe(req.body?.id || "");
+    if (!recipe) throw new HttpError(404, "not_found", "This recipe has expired. Search again to see it.");
+    const equipment = (Array.isArray(req.body?.equipment) ? req.body.equipment : [])
+      .filter((e: unknown): e is string => typeof e === "string" && (EQUIPMENT_KEYS as readonly string[]).includes(e));
+    res.json(await getWorldMethod(recipe, equipment));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/subscription/start", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const plan = req.body?.plan as PlanId;
+    const summary = await accountSummary(user);
+    if (!summary._sub || summary.state !== "trialing") throw new HttpError(409, "not_trialing", "Your plan has already started.");
+    await startPlanNow(summary._sub, plan);
+    res.json(publicSummary(await accountSummary(user)));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/subscription/cancel-trial", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const summary = await accountSummary(user);
+    if (!summary._sub || summary.state !== "trialing") throw new HttpError(409, "not_trialing", "Only a free trial can be cancelled here.");
+    await stripe().subscriptions.cancel(summary._sub.id);
+    res.json(publicSummary(await accountSummary(user)));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/billing-portal", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const customer = await getOrCreateCustomer(user);
+    const origin = `${req.protocol}://${req.get("host")}`;
+    res.json({ url: await billingPortalUrl(customer, `${origin}/`) });
+  } catch (err) { next(err); }
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message, ...err.extra });
+  if (err instanceof WorldSearchError) return res.status(503).json({ error: "search_failed", message: err.message });
+  if (err instanceof PaymentsUnavailableError) return res.status(503).json({ error: "payments_unavailable", message: err.message });
+  console.error(err);
+  res.status(500).json({ error: "server_error", message: "Something went wrong. Please try again." });
+});
+
+const PORT = Number(process.env.PORT) || 3000;
+app.listen(PORT, () => console.log(`PantryChefGo running on port ${PORT}`));
+
