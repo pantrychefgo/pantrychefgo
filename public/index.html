@@ -1694,7 +1694,7 @@
     $('#equipToggle').addEventListener('click', () => { showAllEquip = !showAllEquip; renderRecipes(); });
 
     // ---------- Accounts, free month and subscription ----------
-    const IDENTITY_URL = 'https://esm.sh/@netlify/identity@2.0.1';
+    const IDENTITY_URL = '/auth-client.js';
     let identity = null;
     let selectedPlan = load('pc_plan', 'monthly');
     let authMode = 'signup';
