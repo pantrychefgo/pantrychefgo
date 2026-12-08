@@ -1,0 +1,2751 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Responsive viewport. Pinch-zoom stays enabled for accessibility. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ea580c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PantryChefGo" />
+  <meta name="application-name" content="PantryChefGo" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="description" content="Tell PantryChefGo what's in your cupboards and get recipes you can cook tonight, plus a smart UK grocery list sorted by supermarket aisle." />
+  <title>PantryChefGo — Cook What You Have &amp; Smart UK Grocery List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js" defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* ---------- Mobile foundations ---------- */
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      scroll-behavior: smooth;
+      scroll-padding-top: 5rem; /* keep anchored sections clear of the sticky header */
+    }
+    body {
+      font-size: 1rem;           /* 16px minimum body text */
+      line-height: 1.6;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: clip;          /* safety net against sideways scroll (doesn't break sticky) */
+    }
+    /* Media and embeds always scale to their container */
+    img, svg, video, canvas, picture { max-width: 100%; height: auto; }
+    iframe, embed, object { max-width: 100%; }
+    .embed { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+    .embed > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* Long words and URLs wrap instead of pushing the layout wider */
+    h1, h2, h3, p, li, span, label { overflow-wrap: break-word; }
+    /* 16px inputs stop iOS from zooming on focus */
+    input, select, textarea, button { font-size: 1rem; }
+    /* Every interactive control is at least 44x44px */
+    .tap { min-height: 44px; min-width: 44px; }
+    /* "Get the app" buttons disappear once PantryChefGo runs as an installed app. */
+    .app-installed [data-install-btn] { display: none !important; }
+    @media (display-mode: standalone) { [data-install-btn] { display: none !important; } }
+    .pay-mark { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .6rem; border: 1px solid #d6d3d1; border-radius: .5rem; background: #fff; font-weight: 600; color: #1c1917; white-space: nowrap; }
+
+    summary::-webkit-details-marker { display: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.25s ease-out both; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .animate-fade-up { animation: none; }
+    }
+    :focus-visible { outline: 3px solid #fb923c; outline-offset: 2px; }
+    dialog { width: calc(100% - 2rem); }
+    body.signed-in [data-signin-btn] { display: none !important; }
+    body:not(.signed-in) [data-account-btn] { display: none !important; }
+    .spinner { width: 2rem; height: 2rem; border: 3px solid #fed7aa; border-top-color: #ea580c; border-radius: 9999px; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    dialog[open] { animation: fadeUp 0.2s ease-out both; }
+    .safe-bottom { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 bg-white text-stone-900 px-4 py-3 rounded-lg shadow">Skip to content</a>
+
+  <!-- ===================== Header / navigation ===================== -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-stone-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="#top" class="tap flex items-center gap-2 font-extrabold text-lg tracking-tight min-w-0">
+        <img src="/icons/logo-96.png" alt="" width="40" height="40" class="w-10 h-10 rounded-xl shrink-0 shadow-sm" />
+        <span class="truncate">PantryChef<span class="text-orange-600">Go</span></span>
+      </a>
+
+      <!-- Desktop navigation -->
+      <nav class="hidden xl:flex items-center gap-1 whitespace-nowrap" aria-label="Main">
+        <a href="#cook" class="tap inline-flex items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">Cook</a>
+        <a href="#recipes" class="tap inline-flex items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">Recipes</a>
+        <a href="#list" class="tap inline-flex items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">Grocery list</a>
+        <a href="#nutrition" class="tap inline-flex items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">Nutrition</a>
+        <a href="#cards" class="tap inline-flex items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">Loyalty cards</a>
+        <a href="#how" class="tap hidden items-center px-4 rounded-lg font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100">How it works</a>
+        <a href="#list" class="tap ml-2 inline-flex items-center gap-2 px-4 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700">
+          🛒 My list <span data-list-count class="bg-white/25 rounded-full px-2 text-sm">0</span>
+        </a>
+      </nav>
+      <button type="button" data-install-btn class="hidden xl:inline-flex tap items-center gap-2 px-3 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 font-semibold hover:bg-orange-100 shrink-0 whitespace-nowrap">📲 Get the app</button>
+      <button type="button" data-signin-btn class="hidden xl:inline-flex tap items-center px-4 rounded-lg border border-stone-300 font-semibold hover:bg-stone-100 shrink-0 whitespace-nowrap">Log in</button>
+      <button type="button" data-account-btn class="hidden xl:inline-flex tap whitespace-nowrap items-center gap-2 px-4 rounded-lg border border-stone-300 font-semibold hover:bg-stone-100 shrink-0">👤 Account</button>
+
+      <!-- Mobile controls -->
+      <div class="flex items-center gap-1 xl:hidden">
+        <button type="button" data-install-btn class="tap inline-flex items-center justify-center gap-1 px-2 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 font-semibold hover:bg-orange-100 whitespace-nowrap" aria-label="Get the app">📲<span class="sm:hidden" aria-hidden="true">App</span><span class="hidden sm:inline" aria-hidden="true">Get the app</span></button>
+        <button type="button" data-signin-btn class="tap inline-flex items-center justify-center px-3 rounded-lg border border-stone-300 font-semibold text-stone-700 hover:bg-stone-100 whitespace-nowrap">Log in</button>
+        <button type="button" data-account-btn class="tap inline-flex items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100" aria-label="Account">👤</button>
+        <a href="#list" class="tap inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-orange-50 text-orange-700 font-semibold" aria-label="Grocery list">
+          🛒 <span data-list-count>0</span>
+        </a>
+        <button id="menuBtn" type="button" class="tap inline-flex items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100"
+                aria-controls="mobileMenu" aria-expanded="false" aria-label="Open menu">
+          <svg id="iconOpen" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg id="iconClose" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile menu panel -->
+    <nav id="mobileMenu" class="xl:hidden hidden border-t border-stone-200 bg-white" aria-label="Main">
+      <ul class="max-w-6xl mx-auto px-4 py-2 flex flex-col">
+        <li><a href="#cook" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">Cook</a></li>
+        <li><a href="#recipes" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">Recipes</a></li>
+        <li><a href="#list" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">Grocery list</a></li>
+        <li><a href="#nutrition" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">Nutrition</a></li>
+        <li><a href="#cards" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">Loyalty cards</a></li>
+        <li><a href="#how" class="tap flex items-center px-3 rounded-lg font-medium text-stone-700 hover:bg-stone-100">How it works</a></li>
+        <li><button type="button" data-install-btn class="tap flex w-full items-center gap-2 px-3 rounded-lg font-semibold text-orange-700 hover:bg-orange-50">📲 Get the app</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ===================== Paywall / sign-in ===================== -->
+  <dialog id="gate" class="w-[calc(100%-2rem)] max-w-5xl m-auto p-0 rounded-2xl bg-orange-50 text-stone-900 shadow-2xl backdrop:bg-stone-900/60" aria-labelledby="gateTitle">
+    <div class="relative max-h-[90dvh] overflow-y-auto p-5 sm:p-8 grid lg:grid-cols-2 gap-8 items-start" aria-live="polite">
+      <button type="button" data-close class="tap absolute top-3 right-3 inline-flex items-center justify-center rounded-lg bg-white/80 hover:bg-white" aria-label="Close">✕</button>
+      <div class="min-w-0">
+        <p class="inline-flex items-center gap-2 bg-white border border-orange-200 text-orange-700 rounded-full px-3 py-1 text-sm font-semibold">🇬🇧 Built for UK kitchens</p>
+        <h2 id="gateTitle" class="mt-4 text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">Unlock <span class="text-orange-600">every recipe.</span></h2>
+        <p id="gateReason" class="mt-3 sm:text-lg text-stone-700 max-w-prose"></p>
+        <ul class="mt-5 hidden sm:grid gap-2 text-stone-700">
+          <li>✓ 34 recipes, from 2-ingredient starters to family mains</li>
+          <li>✓ Air fryer, slow cooker and microwave tips</li>
+          <li>✓ Order missing items from Uber Eats, Amazon and UK supermarkets</li>
+        </ul>
+        <h3 class="mt-5 sm:mt-8 text-xl font-bold">Your first month is free</h3>
+        <p class="mt-1 text-stone-600">Includes up to 10 recipes. Then choose:</p>
+        <div id="gatePlans" class="mt-4 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Plan"></div>
+      </div>
+
+      <div class="min-w-0 bg-white rounded-2xl shadow-sm border border-stone-200 p-5 sm:p-6">
+        <div data-panel="loading" class="py-10 grid place-items-center gap-3 text-stone-600"><div class="spinner" aria-hidden="true"></div><p>Loading…</p></div>
+
+        <div data-panel="auth" class="hidden">
+          <h2 id="authTitle" class="text-xl font-bold">Create your account</h2>
+          <p id="authIntro" class="mt-1 text-stone-600">One tap with your Google account. No new password to remember.</p>
+          <button id="googleBtn" type="button" class="tap mt-5 w-full px-5 rounded-xl border-2 border-stone-300 bg-white font-semibold text-stone-800 hover:border-stone-500 hover:bg-stone-50 disabled:opacity-60 flex items-center justify-center gap-3">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            <span>Continue with Google</span>
+          </button>
+          <p id="googleError" class="hidden mt-3 text-red-700" role="alert"></p>
+          <p class="mt-3 text-sm text-stone-500 text-center">New here? This creates your account. Already a member? It logs you in.</p>
+
+          <!-- Kept for members who joined with an email and password before Google sign-in. New accounts use Google only. -->
+          <div class="mt-5 border-t border-stone-200 pt-4 text-center">
+            <button id="emailToggle" type="button" aria-expanded="false" aria-controls="authForm" class="tap px-3 rounded-lg text-stone-600 font-semibold hover:bg-stone-100">Joined with an email and password? Log in here</button>
+          </div>
+          <form id="authForm" class="hidden mt-3 grid gap-3" novalidate>
+            <div>
+              <label for="authEmail" class="font-semibold text-stone-700">Email</label>
+              <input id="authEmail" type="email" autocomplete="email" required class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            </div>
+            <div>
+              <label for="authPassword" class="font-semibold text-stone-700">Password</label>
+              <input id="authPassword" type="password" autocomplete="current-password" required class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            </div>
+            <p id="authError" class="hidden text-red-700" role="alert"></p>
+            <button id="authSubmit" type="submit" class="tap w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60">Log in</button>
+            <button id="forgotBtn" type="button" class="tap px-3 rounded-lg text-orange-700 font-semibold hover:bg-orange-50 justify-self-center">Forgot your password?</button>
+          </form>
+        </div>
+
+        <div data-panel="forgot" class="hidden">
+          <h2 class="text-xl font-bold">Reset your password</h2>
+          <p class="mt-1 text-stone-600">We'll email you a link to choose a new one.</p>
+          <form id="forgotForm" class="mt-4 grid gap-3" novalidate>
+            <label for="forgotEmail" class="sr-only">Email</label>
+            <input id="forgotEmail" type="email" autocomplete="email" required placeholder="you@example.com" class="tap w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            <p id="forgotMsg" class="hidden" role="status"></p>
+            <button type="submit" class="tap w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Send reset link</button>
+            <button type="button" data-back-to-login class="tap px-3 rounded-lg text-stone-600 font-semibold hover:bg-stone-100 justify-self-center">Back to log in</button>
+          </form>
+        </div>
+
+        <div data-panel="recovery" class="hidden">
+          <h2 class="text-xl font-bold">Choose a new password</h2>
+          <form id="recoveryForm" class="mt-4 grid gap-3" novalidate>
+            <label for="recoveryPassword" class="sr-only">New password</label>
+            <input id="recoveryPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="New password" class="tap w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            <p id="recoveryError" class="hidden text-red-700" role="alert"></p>
+            <button type="submit" class="tap w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Save password</button>
+          </form>
+        </div>
+
+        <div data-panel="plan" class="hidden">
+          <h2 id="planTitle" class="text-xl font-bold">Start your free month</h2>
+          <p id="planIntro" class="mt-1 text-stone-600"></p>
+          <ul id="planTerms" class="mt-4 grid gap-2 text-stone-700"></ul>
+          <p id="planError" class="hidden mt-3 text-red-700" role="alert"></p>
+          <button id="checkoutBtn" type="button" class="tap mt-5 w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60"></button>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600" aria-label="Accepted payment methods">
+            <span>Pay with</span>
+            <span class="pay-mark">💳 Card</span>
+            <span class="pay-mark">Apple Pay</span>
+            <span class="pay-mark">Google Pay</span>
+          </div>
+          <p class="mt-1 text-xs text-stone-500 text-center">Apple Pay and Google Pay appear on the payment page on devices that support them.</p>
+          <p class="mt-3 text-sm text-stone-500 text-center">Secure payment by Stripe. Prices include VAT. Signed in as <span data-user-email></span>. <button type="button" data-logout class="tap px-2 underline">Log out</button></p>
+        </div>
+
+        <div data-panel="payment" class="hidden">
+          <h2 class="text-xl font-bold">There's a problem with your payment</h2>
+          <p class="mt-1 text-stone-600">We couldn't take your last payment. Update your payment method to keep using PantryChefGo.</p>
+          <p id="paymentError" class="hidden mt-3 text-red-700" role="alert"></p>
+          <button type="button" data-billing-portal class="tap mt-5 w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Update payment details</button>
+          <p class="mt-3 text-sm text-stone-500 text-center">Signed in as <span data-user-email></span>. <button type="button" data-logout class="tap px-2 underline">Log out</button></p>
+        </div>
+
+        <div data-panel="error" class="hidden text-center py-4">
+          <h2 class="text-xl font-bold">Something went wrong</h2>
+          <p id="gateErrorMsg" class="mt-1 text-stone-600"></p>
+          <button type="button" onclick="location.reload()" class="tap mt-4 px-4 rounded-xl border border-stone-300 font-semibold hover:bg-stone-100">Try again</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <main id="main" class="flex-1">
+    <!-- Free-month banner -->
+    <div id="trialBanner" class="hidden bg-stone-900 text-white">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+        <p id="trialText" class="min-w-0"></p>
+        <button type="button" id="trialAction" class="tap px-4 rounded-xl bg-orange-500 text-white font-semibold hover:bg-orange-600 shrink-0"></button>
+      </div>
+    </div>
+    <span id="top"></span>
+
+    <!-- ===================== Hero + pantry input ===================== -->
+    <section id="cook" class="bg-gradient-to-b from-orange-50 to-stone-50">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 md:pt-16 md:pb-16 grid md:grid-cols-2 gap-10 items-center">
+        <div class="min-w-0">
+          <p class="inline-flex items-center gap-2 bg-white border border-orange-200 text-orange-700 rounded-full px-3 py-1 text-sm font-semibold">🇬🇧 Built for UK kitchens</p>
+          <h1 class="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Cook what you <span class="text-orange-600">already have.</span>
+          </h1>
+          <p class="mt-4 text-lg text-stone-600 max-w-prose">
+            Tell PantryChefGo what's in your fridge and cupboards. We'll match you to recipes you can make tonight and drop anything missing straight onto a grocery list sorted by supermarket aisle.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="#pantryInput" class="tap inline-flex items-center px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Add ingredients</a>
+            <a href="#recipes" class="tap inline-flex items-center px-5 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Browse recipes</a>
+          </div>
+        </div>
+
+        <div class="min-w-0 bg-white rounded-2xl shadow-sm border border-stone-200 p-5 sm:p-6">
+          <h2 class="text-xl font-bold">What's in your pantry?</h2>
+          <form id="pantryForm" class="mt-4 flex gap-2" autocomplete="off">
+            <label for="pantryInput" class="sr-only">Add an ingredient</label>
+            <input id="pantryInput" list="ingredientOptions" type="text" placeholder="e.g. eggs, pasta, onion"
+                   class="tap flex-1 min-w-0 rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            <button type="submit" class="tap shrink-0 px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Add</button>
+          </form>
+          <datalist id="ingredientOptions"></datalist>
+          <p class="mt-2 text-stone-500">Tip: separate several items with commas.</p>
+
+          <div class="mt-5">
+            <p class="font-semibold text-stone-700">Quick add</p>
+            <div id="quickAdd" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="mt-5 border-t border-stone-200 pt-4">
+            <div class="flex items-center justify-between gap-2">
+              <p class="font-semibold text-stone-700">You have <span id="pantryCount">0</span> items</p>
+              <button id="clearPantry" type="button" class="tap px-3 rounded-lg text-stone-500 hover:text-red-600 hover:bg-red-50 font-medium">Clear</button>
+            </div>
+            <ul id="pantryChips" class="mt-2 flex flex-wrap gap-2" aria-live="polite"></ul>
+            <p id="pantryEmpty" class="mt-2 text-stone-500">Nothing yet. Add a few ingredients to see matches.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kitchen equipment -->
+      <div id="kitchen" class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
+        <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-xl font-bold">What's in your kitchen?</h2>
+              <p class="mt-1 text-stone-600">Tick the appliances you have. Recipes you can't make are hidden, and methods are adapted for appliances like an air fryer or slow cooker. Leave everything unticked to see every recipe.</p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button id="equipAll" type="button" class="tap px-4 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Select all</button>
+              <button id="equipClear" type="button" class="tap px-4 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Clear</button>
+            </div>
+          </div>
+          <div id="equipChips" class="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" role="group" aria-label="Kitchen equipment"></div>
+          <p id="equipNote" class="mt-3 text-stone-600" aria-live="polite"></p>
+        </div>
+
+        <div id="diet" class="mt-6 bg-white rounded-2xl shadow-sm border border-stone-200 p-5 sm:p-6">
+          <h2 class="text-xl font-bold">Dietary needs &amp; allergies</h2>
+          <p class="mt-1 text-stone-600">Recipes that don't suit you are always hidden. Your choices are saved to your account.</p>
+          <p class="mt-4 font-semibold text-stone-700">Diet</p>
+          <div id="dietChips" class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Diet"></div>
+          <p class="mt-4 font-semibold text-stone-700">Allergies &amp; intolerances</p>
+          <div id="allergyChips" class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Allergies"></div>
+          <p id="dietHelp" class="mt-3 text-stone-600" aria-live="polite"></p>
+          <p class="mt-3 text-sm text-stone-500">We check every ingredient, including common hidden sources such as wheat in stock cubes and sausages, soya flour in bread and nuts in curry pastes. Brands differ, so always check the label. This isn't a substitute for advice from your doctor or dietitian.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Recipes ===================== -->
+    <section id="recipes" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div class="min-w-0">
+          <h2 class="text-3xl font-extrabold tracking-tight">Recipes for you</h2>
+          <p id="recipeSummary" class="mt-1 text-stone-600">Sorted by how many ingredients you already have.</p>
+        </div>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter by what you have">
+          <button type="button" data-filter="all" class="filter-btn tap shrink-0 px-4 rounded-full border font-semibold">All</button>
+          <button type="button" data-filter="ready" class="filter-btn tap shrink-0 px-4 rounded-full border font-semibold">Ready now <span data-ready-count></span></button>
+          <button type="button" data-filter="close" class="filter-btn tap shrink-0 px-4 rounded-full border font-semibold">Missing 1–2</button>
+        </div>
+      </div>
+      <div class="mt-4 flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter by course">
+        <button type="button" data-course="all" class="course-btn tap shrink-0 px-4 rounded-full border font-medium">Any course</button>
+        <button type="button" data-course="Starter" class="course-btn tap shrink-0 px-4 rounded-full border font-medium">🥗 Starters</button>
+        <button type="button" data-course="Light bite" class="course-btn tap shrink-0 px-4 rounded-full border font-medium">🥪 Light bites</button>
+        <button type="button" data-course="Main" class="course-btn tap shrink-0 px-4 rounded-full border font-medium">🍽 Mains</button>
+        <button type="button" data-course="Sweet" class="course-btn tap shrink-0 px-4 rounded-full border font-medium">🍰 Sweet</button>
+      </div>
+      <div class="mt-4 flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 items-center" role="group" aria-label="Filter by nutrition">
+        <button type="button" data-nutri="all" class="nutri-btn tap shrink-0 px-4 rounded-full border font-medium">Any nutrition</button>
+        <button type="button" data-nutri="lowcal" class="nutri-btn tap shrink-0 px-4 rounded-full border font-medium">🔥 Low calorie</button>
+        <button type="button" data-nutri="lowfat" class="nutri-btn tap shrink-0 px-4 rounded-full border font-medium">💧 Low fat</button>
+        <button type="button" data-nutri="highprotein" class="nutri-btn tap shrink-0 px-4 rounded-full border font-medium">💪 High protein</button>
+        <button type="button" data-nutri="goal" class="nutri-btn tap shrink-0 px-4 rounded-full border font-medium">🎯 Fits my goal</button>
+        <button type="button" id="lighterToggle" role="switch" class="tap shrink-0 px-4 rounded-full border font-medium"></button>
+        <label for="sortSelect" class="sr-only">Sort recipes</label>
+        <select id="sortSelect" class="tap shrink-0 rounded-full border border-stone-300 bg-white px-4 font-medium">
+          <option value="match">Sort: best match</option>
+          <option value="kcal">Sort: fewest calories</option>
+          <option value="protein">Sort: most protein</option>
+        </select>
+      </div>
+      <p class="mt-2 text-sm text-stone-500">Low calorie: 400 kcal or less per serving. Low fat: 10g or less. High protein: 25g or more. Values are estimates per serving.</p>
+      <p id="dietNotice" class="hidden mt-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 p-4"></p>
+      <div id="equipNotice" class="hidden mt-6 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p id="equipNoticeText" class="min-w-0"></p>
+        <button id="equipToggle" type="button" class="tap shrink-0 px-4 rounded-xl bg-white border border-sky-300 font-semibold hover:bg-sky-100"></button>
+      </div>
+      <div id="worldWrap" class="hidden mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-2xl font-extrabold tracking-tight">🌍 Best matches from around the world</h3>
+            <p id="worldStatus" class="mt-1 text-stone-600" aria-live="polite"></p>
+          </div>
+          <button id="worldRetry" type="button" class="hidden tap shrink-0 px-4 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Try again</button>
+        </div>
+        <div id="worldGrid" class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <p class="mt-3 text-sm text-stone-500">Dishes are suggested by AI from cuisines worldwide, using what you've added plus salt, pepper, oil and water. Nutrition is estimated. Always check labels for allergens.</p>
+        <h3 class="mt-10 text-2xl font-extrabold tracking-tight">📖 From our recipe book</h3>
+      </div>
+      <p id="recipeNotice" class="hidden mt-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 p-4"></p>
+      <div id="recipeGrid" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+      <p id="recipeEmpty" class="hidden mt-6 text-stone-600 bg-white border border-dashed border-stone-300 rounded-2xl p-6 text-center">
+        No recipes match this filter yet. Try adding a few more ingredients.
+      </p>
+    </section>
+
+    <!-- ===================== Nutrition: calculator + diary ===================== -->
+    <section id="nutrition" class="bg-white border-t border-stone-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <h2 class="text-3xl font-extrabold tracking-tight">Calories &amp; macros</h2>
+        <p class="mt-2 text-stone-600 max-w-prose">Work out your daily calories and macros, then log what you eat to track your intake. Your targets and food diary are saved to your account.</p>
+        <div class="mt-6 grid lg:grid-cols-2 gap-6">
+
+          <!-- Calculator -->
+          <div class="min-w-0 rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:p-6">
+            <h3 class="text-xl font-bold">Calorie calculator</h3>
+            <form id="calcForm" class="mt-4 grid gap-4" novalidate>
+              <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Units">
+                <button type="button" data-units="metric" class="units-btn tap rounded-xl border-2 font-semibold">Metric (cm, kg)</button>
+                <button type="button" data-units="imperial" class="units-btn tap rounded-xl border-2 font-semibold">Imperial (ft, st)</button>
+              </div>
+              <fieldset>
+                <legend class="font-semibold text-stone-700">Sex</legend>
+                <p class="text-sm text-stone-500">Used for the calorie formula.</p>
+                <div class="mt-1 grid grid-cols-2 gap-2">
+                  <button type="button" data-sex="female" class="sex-btn tap rounded-xl border-2 font-semibold">Female</button>
+                  <button type="button" data-sex="male" class="sex-btn tap rounded-xl border-2 font-semibold">Male</button>
+                </div>
+              </fieldset>
+              <div>
+                <label for="calcAge" class="font-semibold text-stone-700">Age</label>
+                <input id="calcAge" type="number" inputmode="numeric" min="18" max="100" placeholder="e.g. 32" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+              </div>
+              <div data-metric class="grid grid-cols-2 gap-3">
+                <div><label for="calcCm" class="font-semibold text-stone-700">Height (cm)</label>
+                  <input id="calcCm" type="number" inputmode="decimal" min="120" max="230" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+                <div><label for="calcKg" class="font-semibold text-stone-700">Weight (kg)</label>
+                  <input id="calcKg" type="number" inputmode="decimal" min="35" max="300" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+              </div>
+              <div data-imperial class="hidden grid grid-cols-2 gap-3">
+                <div><label for="calcFt" class="font-semibold text-stone-700">Height (ft)</label>
+                  <input id="calcFt" type="number" inputmode="numeric" min="4" max="7" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+                <div><label for="calcIn" class="font-semibold text-stone-700">and inches</label>
+                  <input id="calcIn" type="number" inputmode="numeric" min="0" max="11" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+                <div><label for="calcSt" class="font-semibold text-stone-700">Weight (st)</label>
+                  <input id="calcSt" type="number" inputmode="numeric" min="5" max="47" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+                <div><label for="calcLb" class="font-semibold text-stone-700">and pounds</label>
+                  <input id="calcLb" type="number" inputmode="decimal" min="0" max="13.9" step="0.1" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" /></div>
+              </div>
+              <div>
+                <label for="calcActivity" class="font-semibold text-stone-700">How active are you?</label>
+                <select id="calcActivity" class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none">
+                  <option value="sedentary">Mostly sitting, little exercise</option>
+                  <option value="light">Light exercise 1–3 days a week</option>
+                  <option value="moderate" selected>Exercise or sport 3–5 days a week</option>
+                  <option value="very">Hard training 6–7 days a week</option>
+                  <option value="athlete">Athlete or physical job plus training</option>
+                </select>
+              </div>
+              <fieldset>
+                <legend class="font-semibold text-stone-700">Goal</legend>
+                <div class="mt-1 grid grid-cols-3 gap-2">
+                  <button type="button" data-goal="lose" class="goal-btn tap rounded-xl border-2 font-semibold px-2">Lose fat</button>
+                  <button type="button" data-goal="maintain" class="goal-btn tap rounded-xl border-2 font-semibold px-2">Maintain</button>
+                  <button type="button" data-goal="gain" class="goal-btn tap rounded-xl border-2 font-semibold px-2">Build muscle</button>
+                </div>
+              </fieldset>
+              <p id="calcError" class="hidden text-red-700" role="alert"></p>
+              <button type="submit" class="tap w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Calculate my targets</button>
+            </form>
+
+            <div id="calcResult" class="hidden mt-5 rounded-2xl bg-white border border-stone-200 p-4">
+              <p class="text-stone-600" id="calcExplain"></p>
+              <form id="targetsForm" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3" novalidate>
+                <div><label for="tKcal" class="font-semibold text-stone-700">kcal / day</label>
+                  <input id="tKcal" type="number" inputmode="numeric" min="800" max="6000" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 focus:border-orange-500 outline-none" /></div>
+                <div><label for="tProtein" class="font-semibold text-sky-700">Protein (g)</label>
+                  <input id="tProtein" type="number" inputmode="numeric" min="0" max="500" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 focus:border-orange-500 outline-none" /></div>
+                <div><label for="tCarbs" class="font-semibold text-amber-700">Carbs (g)</label>
+                  <input id="tCarbs" type="number" inputmode="numeric" min="0" max="1000" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 focus:border-orange-500 outline-none" /></div>
+                <div><label for="tFat" class="font-semibold text-rose-700">Fat (g)</label>
+                  <input id="tFat" type="number" inputmode="numeric" min="0" max="400" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 focus:border-orange-500 outline-none" /></div>
+                <p class="col-span-full text-sm text-stone-500">Adjust these if a coach or dietitian has given you different numbers.</p>
+                <p id="targetsError" class="hidden col-span-full text-red-700" role="alert"></p>
+                <button type="submit" class="tap col-span-full w-full px-5 rounded-xl bg-stone-900 text-white font-semibold hover:bg-stone-700">Save targets to my account</button>
+              </form>
+            </div>
+            <p class="mt-4 text-sm text-stone-500">Estimates use the Mifflin-St Jeor formula and are a starting point, not medical advice. If you're under 18, pregnant, breastfeeding, have a medical condition or a history of disordered eating, speak to your GP or a registered dietitian first.</p>
+          </div>
+
+          <!-- Food diary -->
+          <div class="min-w-0 rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" id="dayPrev" class="tap inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white font-bold hover:bg-stone-100" aria-label="Previous day">‹</button>
+              <div class="min-w-0 text-center">
+                <h3 class="text-xl font-bold">Food diary</h3>
+                <p id="dayLabel" class="text-stone-600"></p>
+              </div>
+              <button type="button" id="dayNext" class="tap inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white font-bold hover:bg-stone-100" aria-label="Next day">›</button>
+            </div>
+            <div id="intakeBars" class="mt-4 grid gap-3"></div>
+            <p id="noTargets" class="hidden mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 p-3">Use the calculator to set daily targets and see how much you have left.</p>
+            <p id="weekAvg" class="mt-3 text-stone-600"></p>
+            <h4 class="mt-5 font-bold">Logged</h4>
+            <ul id="logList" class="mt-2 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white"></ul>
+            <p id="logEmpty" class="mt-2 text-stone-500">Nothing logged yet. Tap “＋ Log” on any recipe, or add other food below. Your diary is saved to your account during your free month or plan.</p>
+            <details class="mt-4 rounded-xl border border-stone-200 bg-white">
+              <summary class="tap flex items-center px-4 cursor-pointer font-semibold text-orange-700 list-none">＋ Add other food</summary>
+              <form id="customLogForm" class="p-4 pt-0 grid grid-cols-2 sm:grid-cols-4 gap-3" novalidate>
+                <div class="col-span-full"><label for="cName" class="font-semibold text-stone-700">Food</label>
+                  <input id="cName" type="text" maxlength="80" placeholder="e.g. Protein shake" class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 outline-none focus:border-orange-500" /></div>
+                <div><label for="cKcal" class="font-semibold text-stone-700">kcal</label>
+                  <input id="cKcal" type="number" inputmode="numeric" min="0" max="5000" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 outline-none focus:border-orange-500" /></div>
+                <div><label for="cProtein" class="font-semibold text-sky-700">Protein g</label>
+                  <input id="cProtein" type="number" inputmode="decimal" min="0" max="500" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 outline-none focus:border-orange-500" /></div>
+                <div><label for="cCarbs" class="font-semibold text-amber-700">Carbs g</label>
+                  <input id="cCarbs" type="number" inputmode="decimal" min="0" max="1000" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 outline-none focus:border-orange-500" /></div>
+                <div><label for="cFat" class="font-semibold text-rose-700">Fat g</label>
+                  <input id="cFat" type="number" inputmode="decimal" min="0" max="400" class="tap mt-1 w-full rounded-xl border border-stone-300 px-3 outline-none focus:border-orange-500" /></div>
+                <p id="customError" class="hidden col-span-full text-red-700" role="alert"></p>
+                <button type="submit" class="tap col-span-full w-full px-5 rounded-xl bg-stone-900 text-white font-semibold hover:bg-stone-700">Add to diary</button>
+              </form>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Grocery list ===================== -->
+    <section id="list" class="bg-white border-y border-stone-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-1 min-w-0">
+          <h2 class="text-3xl font-extrabold tracking-tight">Smart grocery list</h2>
+          <p class="mt-2 text-stone-600">Grouped by aisle so you can get round the shop in one go. Prices are typical UK supermarket estimates.</p>
+
+          <form id="listForm" class="mt-5 flex gap-2" autocomplete="off">
+            <label for="listInput" class="sr-only">Add to grocery list</label>
+            <input id="listInput" list="ingredientOptions" type="text" placeholder="Add an item"
+                   class="tap flex-1 min-w-0 rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            <button type="submit" class="tap shrink-0 px-5 rounded-xl bg-stone-900 text-white font-semibold hover:bg-stone-700">Add</button>
+          </form>
+
+          <div class="mt-5 rounded-2xl bg-orange-50 border border-orange-200 p-5">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-semibold text-stone-700">Estimated total</span>
+              <span id="listTotal" class="text-2xl font-extrabold text-orange-700">£0.00</span>
+            </div>
+            <p class="mt-1 text-stone-600"><span id="listRemaining">0</span> of <span id="listItems">0</span> items left to buy</p>
+            <button id="orderList" type="button" class="tap mt-4 w-full px-4 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">🚚 Order missing items online</button>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+              <button id="shareList" type="button" class="tap px-3 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Share</button>
+              <button id="clearTicked" type="button" class="tap px-3 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Clear ticked</button>
+            </div>
+            <p id="shareStatus" class="mt-2 text-stone-600 min-h-[1.6em]" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 min-w-0">
+          <div id="listGroups" class="grid gap-4 sm:grid-cols-2"></div>
+          <div id="listEmpty" class="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-stone-600">
+            <p class="text-4xl" aria-hidden="true">🛒</p>
+            <p class="mt-2 font-semibold text-stone-800">Your list is empty</p>
+            <p>Add items above, or tap “Add missing to list” on any recipe.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Loyalty cards ===================== -->
+    <section id="cards" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <div class="grid lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-1 min-w-0">
+          <h2 class="text-3xl font-extrabold tracking-tight">Loyalty cards</h2>
+          <p class="mt-2 text-stone-600">Keep your Clubcard, Nectar, More card and others in one place. Tap a card to show its barcode at the till. Card numbers stay on this device and are never uploaded.</p>
+
+          <form id="cardForm" class="mt-5 grid gap-3 rounded-2xl bg-white border border-stone-200 p-5" autocomplete="off">
+            <div>
+              <label for="cardScheme" class="font-semibold text-stone-700">Card</label>
+              <select id="cardScheme" required class="tap mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none"></select>
+            </div>
+            <div>
+              <label for="cardNumber" class="font-semibold text-stone-700">Card number</label>
+              <input id="cardNumber" type="text" inputmode="numeric" autocomplete="off" required placeholder="Digits on the back of your card"
+                     class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            </div>
+            <div>
+              <label for="cardName" class="font-semibold text-stone-700">Nickname <span class="font-normal text-stone-500">(optional)</span></label>
+              <input id="cardName" type="text" maxlength="30" placeholder="e.g. Mum's Clubcard"
+                     class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none" />
+            </div>
+            <p id="cardError" class="hidden text-red-700" role="alert"></p>
+            <button type="submit" class="tap w-full px-5 rounded-xl bg-stone-900 text-white font-semibold hover:bg-stone-700">Add card</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-2 min-w-0">
+          <ul id="cardList" class="grid gap-4 sm:grid-cols-2"></ul>
+          <div id="cardEmpty" class="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-stone-600">
+            <p class="text-4xl" aria-hidden="true">💳</p>
+            <p class="mt-2 font-semibold text-stone-800">No cards yet</p>
+            <p>Add a loyalty card to show it at the till. Its supermarket also appears as an option when you order online.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== How it works ===================== -->
+    <section id="how" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <h2 class="text-3xl font-extrabold tracking-tight">How it works</h2>
+      <ol class="mt-6 grid gap-5 md:grid-cols-3">
+        <li class="bg-white rounded-2xl border border-stone-200 p-6">
+          <span class="grid place-items-center w-11 h-11 rounded-xl bg-orange-100 text-orange-700 font-extrabold text-lg">1</span>
+          <h3 class="mt-4 text-lg font-bold">Add what you've got</h3>
+          <p class="mt-1 text-stone-600">Type ingredients or tap the quick-add buttons, then tick the appliances in your kitchen. Salt, pepper and oil are assumed.</p>
+        </li>
+        <li class="bg-white rounded-2xl border border-stone-200 p-6">
+          <span class="grid place-items-center w-11 h-11 rounded-xl bg-orange-100 text-orange-700 font-extrabold text-lg">2</span>
+          <h3 class="mt-4 text-lg font-bold">Pick a recipe</h3>
+          <p class="mt-1 text-stone-600">Recipes are ranked by how much of each one you can already make, so nothing goes to waste.</p>
+        </li>
+        <li class="bg-white rounded-2xl border border-stone-200 p-6">
+          <span class="grid place-items-center w-11 h-11 rounded-xl bg-orange-100 text-orange-700 font-extrabold text-lg">3</span>
+          <h3 class="mt-4 text-lg font-bold">Shop smarter</h3>
+          <p class="mt-1 text-stone-600">Missing bits go onto a list sorted by aisle with an estimated total. Order them from Uber Eats, Deliveroo, Amazon or your supermarket, and keep your loyalty cards handy.</p>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="border-t border-stone-200 bg-white safe-bottom">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between text-stone-500">
+      <p class="flex items-center gap-2"><img src="/icons/logo-96.png" alt="" width="28" height="28" class="w-7 h-7 rounded-lg shrink-0" /><span>© <span id="year"></span> PantryChefGo. Prices are estimates and vary by shop.</span></p>
+      <p>Your pantry, list and cards are saved on this device. Your diet, targets and food diary are saved to your account. Subscriptions are handled securely by Stripe.</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="hidden fixed z-50 left-1/2 -translate-x-1/2 bottom-4 w-[calc(100%-2rem)] max-w-md rounded-xl bg-stone-900 text-white px-4 py-3 shadow-lg" role="status" aria-live="polite"></div>
+
+  <!-- ===================== Order dialog ===================== -->
+  <dialog id="orderDialog" class="w-[calc(100%-2rem)] max-w-lg m-auto p-0 rounded-2xl bg-white text-stone-900 shadow-2xl backdrop:bg-stone-900/50" aria-labelledby="orderTitle">
+    <div class="flex flex-col max-h-[85dvh]">
+      <div class="flex items-start justify-between gap-3 p-5 border-b border-stone-200">
+        <div class="min-w-0">
+          <h2 id="orderTitle" class="text-xl font-bold">Order missing ingredients</h2>
+          <p id="orderSubtitle" class="text-stone-600"></p>
+        </div>
+        <button type="button" data-close class="tap shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Close">✕</button>
+      </div>
+      <div class="overflow-y-auto p-5">
+        <p class="font-semibold text-stone-700">1. Choose where to order</p>
+        <div id="orderServices" class="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Shop"></div>
+        <p id="orderServiceNote" class="mt-3 text-stone-600"></p>
+        <p class="mt-5 font-semibold text-stone-700">2. Search for each item</p>
+        <ul id="orderItems" class="mt-2 divide-y divide-stone-200 border-y border-stone-200"></ul>
+        <button id="orderCopy" type="button" class="tap mt-4 w-full px-4 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Copy shopping list</button>
+        <p id="orderStatus" class="mt-2 text-stone-600 min-h-[1.6em]" aria-live="polite"></p>
+        <p class="text-stone-500">Links open the shop's own site or app. Availability, prices and delivery areas are set by each shop. PantryChefGo isn't affiliated with these services.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===================== Free recipes used dialog ===================== -->
+  <dialog id="limitDialog" class="w-[calc(100%-2rem)] max-w-lg m-auto p-0 rounded-2xl bg-white text-stone-900 shadow-2xl backdrop:bg-stone-900/60" aria-labelledby="limitTitle">
+    <div class="flex flex-col max-h-[90dvh]">
+      <div class="flex items-start justify-between gap-3 p-5 border-b border-stone-200">
+        <div class="min-w-0">
+          <h2 id="limitTitle" class="text-xl font-bold">You've used your 10 free recipes</h2>
+          <p class="text-stone-600">Continue with a plan, or cancel your free trial.</p>
+        </div>
+        <button type="button" data-close class="tap shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Close">✕</button>
+      </div>
+      <div class="overflow-y-auto p-5">
+        <div id="limitPlans" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Plan"></div>
+        <p id="limitTerms" class="mt-4 text-stone-600"></p>
+        <p id="limitError" class="hidden mt-3 text-red-700" role="alert"></p>
+        <button id="limitContinue" type="button" class="tap mt-4 w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60"></button>
+        <button id="limitCancel" type="button" class="tap mt-2 w-full px-5 rounded-xl border border-stone-300 bg-white font-semibold text-stone-700 hover:bg-red-50 hover:text-red-700 hover:border-red-300 disabled:opacity-60">Cancel free trial</button>
+        <p class="mt-3 text-sm text-stone-500">Cancelling ends your trial straight away and you won't be charged. You can start a plan again later.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===================== Log meal dialog ===================== -->
+  <dialog id="logDialog" class="w-[calc(100%-2rem)] max-w-md m-auto p-0 rounded-2xl bg-white text-stone-900 shadow-2xl backdrop:bg-stone-900/50" aria-labelledby="logTitle">
+    <form id="logForm" class="p-5" novalidate>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="logTitle" class="text-xl font-bold">Log meal</h2>
+          <p id="logRecipeName" class="text-stone-600"></p>
+        </div>
+        <button type="button" data-close class="tap shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Close">✕</button>
+      </div>
+      <p class="mt-4 font-semibold text-stone-700">How much did you eat?</p>
+      <div id="logServings" class="mt-2 grid grid-cols-4 gap-2" role="radiogroup" aria-label="Servings"></div>
+      <div class="mt-4">
+        <label for="logDate" class="font-semibold text-stone-700">Date</label>
+        <input id="logDate" type="date" class="tap mt-1 w-full rounded-xl border border-stone-300 px-4 outline-none focus:border-orange-500" />
+      </div>
+      <p id="logTotals" class="mt-4 rounded-xl bg-stone-50 border border-stone-200 p-3 tabular-nums"></p>
+      <p id="logError" class="hidden mt-3 text-red-700" role="alert"></p>
+      <button type="submit" class="tap mt-4 w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60">Add to food diary</button>
+    </form>
+  </dialog>
+
+  <!-- ===================== Account dialog ===================== -->
+  <dialog id="accountDialog" class="w-[calc(100%-2rem)] max-w-md m-auto p-0 rounded-2xl bg-white text-stone-900 shadow-2xl backdrop:bg-stone-900/50" aria-labelledby="accountTitle">
+    <div class="p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="accountTitle" class="text-xl font-bold">Your account</h2>
+          <p class="text-stone-600 break-all" data-user-email></p>
+        </div>
+        <button type="button" data-close class="tap shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Close">✕</button>
+      </div>
+      <dl id="accountDetails" class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2"></dl>
+      <p id="accountError" class="hidden mt-3 text-red-700" role="alert"></p>
+      <div class="mt-5 grid gap-2">
+        <button type="button" id="accountStartPlan" class="hidden tap w-full px-5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">Start my plan now</button>
+        <button type="button" data-billing-portal class="tap w-full px-5 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Manage billing &amp; cancel</button>
+        <button type="button" data-logout class="tap w-full px-5 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Log out</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===================== Card barcode dialog ===================== -->
+  <dialog id="cardDialog" class="w-[calc(100%-2rem)] max-w-md m-auto p-0 rounded-2xl bg-white text-stone-900 shadow-2xl backdrop:bg-stone-900/60" aria-labelledby="cardDialogTitle">
+    <div class="p-5">
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="cardDialogTitle" class="text-xl font-bold min-w-0"></h2>
+        <button type="button" data-close class="tap shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Close">✕</button>
+      </div>
+      <div class="mt-4 rounded-xl bg-white border border-stone-200 p-3">
+        <svg id="cardBarcode" class="w-full h-auto" role="img" aria-label="Card barcode"></svg>
+      </div>
+      <p id="cardDialogNumber" class="mt-3 text-center text-2xl font-bold tracking-widest tabular-nums break-all"></p>
+      <p class="mt-2 text-center text-stone-500">Turn your screen brightness up. If the till can't scan it, read out the number.</p>
+    </div>
+  </dialog>
+
+  <script type="module">
+  (() => {
+    // ---------- Data ----------
+    const AISLES = ['Fruit & veg', 'Meat & fish', 'Dairy & eggs', 'Bakery', 'Tins & dried', 'Frozen', 'Other'];
+    const AISLE_ICONS = { 'Fruit & veg': '🥬', 'Meat & fish': '🍗', 'Dairy & eggs': '🧀', 'Bakery': '🍞', 'Tins & dried': '🥫', 'Frozen': '🧊', 'Other': '🧺' };
+
+    // name: [aisle, typical UK price £, aliases]
+    const CATALOG = {
+      'onion': ['Fruit & veg', 0.15, ['onions', 'red onion']],
+      'garlic': ['Fruit & veg', 0.30, ['garlic clove', 'garlic bulb']],
+      'tomatoes': ['Fruit & veg', 0.95, ['tomato', 'cherry tomatoes']],
+      'potatoes': ['Fruit & veg', 1.20, ['potato', 'spuds']],
+      'carrots': ['Fruit & veg', 0.55, ['carrot']],
+      'peppers': ['Fruit & veg', 0.85, ['pepper', 'bell pepper', 'red pepper']],
+      'spinach': ['Fruit & veg', 1.00, []],
+      'mushrooms': ['Fruit & veg', 0.95, ['mushroom']],
+      'lemon': ['Fruit & veg', 0.35, ['lemons']],
+      'broccoli': ['Fruit & veg', 0.75, []],
+      'leek': ['Fruit & veg', 0.70, ['leeks']],
+      'chilli': ['Fruit & veg', 0.60, ['chillies', 'chili', 'red chilli']],
+      'ginger': ['Fruit & veg', 0.50, []],
+      'spring onions': ['Fruit & veg', 0.55, ['spring onion', 'scallions']],
+      'chicken thighs': ['Meat & fish', 3.50, ['chicken', 'chicken breast']],
+      'beef mince': ['Meat & fish', 3.25, ['mince', 'minced beef']],
+      'bacon': ['Meat & fish', 1.95, ['bacon rashers', 'pancetta']],
+      'sausages': ['Meat & fish', 2.25, ['sausage', 'bangers']],
+      'salmon fillets': ['Meat & fish', 4.00, ['salmon']],
+      'chorizo': ['Meat & fish', 1.80, []],
+      'eggs': ['Dairy & eggs', 1.90, ['egg']],
+      'milk': ['Dairy & eggs', 1.45, []],
+      'butter': ['Dairy & eggs', 1.99, []],
+      'cheddar': ['Dairy & eggs', 2.50, ['cheese', 'cheddar cheese']],
+      'parmesan': ['Dairy & eggs', 2.20, ['parmigiano']],
+      'double cream': ['Dairy & eggs', 1.15, ['cream']],
+      'bread': ['Bakery', 1.40, ['loaf', 'sliced bread']],
+      'tortilla wraps': ['Bakery', 1.10, ['wraps', 'tortillas']],
+      'pasta': ['Tins & dried', 0.75, ['spaghetti', 'penne', 'fusilli']],
+      'rice': ['Tins & dried', 1.10, ['basmati', 'risotto rice', 'arborio']],
+      'tinned tomatoes': ['Tins & dried', 0.45, ['chopped tomatoes', 'canned tomatoes', 'tin of tomatoes']],
+      'chickpeas': ['Tins & dried', 0.55, ['chickpea']],
+      'kidney beans': ['Tins & dried', 0.50, ['red kidney beans']],
+      'coconut milk': ['Tins & dried', 0.95, []],
+      'stock cubes': ['Tins & dried', 0.70, ['stock', 'stock cube', 'stock pot', 'stock pots', 'bouillon']],
+      'broth': ['Tins & dried', 1.50, ['bone broth', 'chicken broth', 'beef broth', 'chicken stock', 'beef stock', 'vegetable stock', 'veg stock', 'fresh stock']],
+      'red lentils': ['Tins & dried', 1.00, ['lentils']],
+      'plain flour': ['Tins & dried', 0.75, ['flour']],
+      'baked beans': ['Tins & dried', 0.55, ['beans']],
+      'noodles': ['Tins & dried', 0.90, ['egg noodles']],
+      'soy sauce': ['Tins & dried', 0.99, ['soy']],
+      'curry paste': ['Tins & dried', 1.25, ['curry']],
+      'frozen peas': ['Frozen', 1.00, ['peas']],
+      'gluten-free bread': ['Bakery', 2.75, ['gf bread']],
+      'gluten-free wraps': ['Bakery', 2.50, ['gf wraps']],
+      'gluten-free pasta': ['Tins & dried', 1.50, ['gf pasta']],
+      'gluten-free plain flour': ['Tins & dried', 1.60, ['gf flour']],
+      'gluten-free stock cubes': ['Tins & dried', 1.50, ['gf stock cubes']],
+      'gluten-free sausages': ['Meat & fish', 2.75, ['gf sausages']],
+      'tamari': ['Tins & dried', 2.50, ['gluten-free soy sauce']],
+      'rice noodles': ['Tins & dried', 1.20, []],
+      'prawns': ['Meat & fish', 3.00, ['king prawns', 'shrimp']],
+      'lettuce': ['Fruit & veg', 0.60, ['little gem', 'iceberg']],
+      'mayonnaise': ['Tins & dried', 1.20, ['mayo']],
+      'ketchup': ['Tins & dried', 1.00, ['tomato ketchup', 'tomato sauce']],
+    };
+
+    const RECIPES = [
+      { name: 'Shakshuka', emoji: '🍳', time: 25, serves: 2, tag: 'Veggie', ing: ['eggs', 'tinned tomatoes', 'onion', 'peppers', 'garlic'] },
+      { name: 'Spaghetti Bolognese', emoji: '🍝', time: 45, serves: 4, tag: 'Family', ing: ['beef mince', 'pasta', 'tinned tomatoes', 'onion', 'carrots', 'garlic'] },
+      { name: 'Chicken & Veg Stir-fry', emoji: '🥢', time: 20, serves: 2, tag: 'Quick', ing: ['chicken thighs', 'noodles', 'peppers', 'broccoli', 'soy sauce', 'garlic', 'ginger'] },
+      { name: 'Chickpea & Spinach Curry', emoji: '🍛', time: 30, serves: 4, tag: 'Vegan', ing: ['chickpeas', 'coconut milk', 'curry paste', 'onion', 'spinach', 'rice'] },
+      { name: 'Cheesy Leek & Potato Bake', emoji: '🥔', time: 60, serves: 4, tag: 'Comfort', ing: ['potatoes', 'leek', 'cheddar', 'double cream', 'garlic'] },
+      { name: 'Breakfast Hash', emoji: '🍳', time: 30, serves: 2, tag: 'Brunch', ing: ['potatoes', 'sausages', 'bacon', 'eggs', 'baked beans'] },
+      { name: 'Chilli con Carne', emoji: '🌶️', time: 50, serves: 4, tag: 'Batch cook', ing: ['beef mince', 'kidney beans', 'tinned tomatoes', 'onion', 'peppers', 'chilli', 'rice'] },
+      { name: 'Mushroom Risotto', emoji: '🍄', time: 35, serves: 2, tag: 'Classic', ing: ['rice', 'mushrooms', 'onion', 'garlic', 'parmesan', 'stock cubes', 'butter'] },
+      { name: 'Lemon Garlic Salmon', emoji: '🐟', time: 25, serves: 2, tag: 'Healthy', ing: ['salmon fillets', 'lemon', 'garlic', 'broccoli', 'potatoes', 'butter'] },
+      { name: 'Red Lentil Soup', emoji: '🥣', time: 35, serves: 4, tag: 'Budget', ing: ['red lentils', 'carrots', 'onion', 'stock cubes', 'tinned tomatoes', 'bread'] },
+      { name: 'Classic Carbonara', emoji: '🥓', time: 20, serves: 2, tag: 'Quick', ing: ['pasta', 'bacon', 'eggs', 'parmesan', 'garlic'] },
+      { name: 'Chorizo & Pea Pasta', emoji: '🍝', time: 20, serves: 2, tag: 'Quick', ing: ['pasta', 'chorizo', 'frozen peas', 'double cream', 'parmesan'] },
+      { name: 'Egg Fried Rice', emoji: '🍚', time: 15, serves: 2, tag: 'Leftovers', ing: ['rice', 'eggs', 'frozen peas', 'spring onions', 'soy sauce'] },
+      { name: 'Pancakes', emoji: '🥞', time: 20, serves: 4, tag: 'Sweet', ing: ['plain flour', 'eggs', 'milk', 'lemon', 'butter'] },
+      { name: 'Cheese & Tomato Toastie', emoji: '🥪', time: 10, serves: 1, tag: 'Lunch', ing: ['bread', 'cheddar', 'tomatoes', 'butter'] },
+      { name: 'Bean & Cheese Quesadillas', emoji: '🌮', time: 15, serves: 2, tag: 'Veggie', ing: ['tortilla wraps', 'cheddar', 'peppers', 'kidney beans', 'spring onions'] },
+
+      // Starters: few ingredients, so they're often ready from what's already in the cupboard
+      { name: 'Garlic Bread', emoji: '🥖', time: 15, serves: 4, tag: 'Classic', course: 'Starter', ing: ['bread', 'butter', 'garlic'] },
+      { name: 'Tomato Bruschetta', emoji: '🍅', time: 10, serves: 2, tag: 'Vegan', course: 'Starter', ing: ['bread', 'tomatoes', 'garlic'] },
+      { name: 'Garlic Mushrooms on Toast', emoji: '🍄', time: 15, serves: 2, tag: 'Veggie', course: 'Starter', ing: ['mushrooms', 'garlic', 'butter', 'bread'] },
+      { name: 'Quick Tomato Soup', emoji: '🥣', time: 25, serves: 2, tag: 'Budget', course: 'Starter', ing: ['tinned tomatoes', 'onion', 'stock cubes'] },
+      { name: 'Leek & Potato Soup', emoji: '🥣', time: 35, serves: 4, tag: 'Comfort', course: 'Starter', ing: ['leek', 'potatoes', 'stock cubes'] },
+      { name: 'Pea Soup', emoji: '🟢', time: 20, serves: 2, tag: 'Vegan', course: 'Starter', ing: ['frozen peas', 'onion', 'stock cubes'] },
+      { name: 'Prawn Cocktail', emoji: '🦐', time: 10, serves: 2, tag: 'Retro', course: 'Starter', ing: ['prawns', 'mayonnaise', 'ketchup', 'lettuce'] },
+      { name: 'Hummus & Toast', emoji: '🫘', time: 10, serves: 4, tag: 'Vegan', course: 'Starter', ing: ['chickpeas', 'garlic', 'lemon', 'bread'] },
+      { name: 'Patatas Bravas', emoji: '🥔', time: 35, serves: 4, tag: 'Tapas', course: 'Starter', ing: ['potatoes', 'tinned tomatoes', 'garlic'] },
+      { name: 'Baked Eggs with Spinach', emoji: '🍳', time: 15, serves: 2, tag: 'Veggie', course: 'Starter', ing: ['eggs', 'spinach', 'double cream'] },
+      { name: 'Cheesy Stuffed Mushrooms', emoji: '🍄', time: 20, serves: 2, tag: 'Veggie', course: 'Starter', ing: ['mushrooms', 'cheddar', 'garlic'] },
+
+      // Light bites
+      { name: 'Cheese on Toast', emoji: '🧀', time: 8, serves: 1, tag: 'Quick', course: 'Light bite', ing: ['bread', 'cheddar'] },
+      { name: 'Beans on Toast', emoji: '🫘', time: 8, serves: 1, tag: 'Budget', course: 'Light bite', ing: ['baked beans', 'bread', 'butter'] },
+      { name: 'Boiled Egg & Soldiers', emoji: '🥚', time: 10, serves: 1, tag: 'Classic', course: 'Light bite', ing: ['eggs', 'bread', 'butter'] },
+      { name: 'Egg Mayo Sandwich', emoji: '🥪', time: 15, serves: 2, tag: 'Lunch', course: 'Light bite', ing: ['eggs', 'mayonnaise', 'bread'] },
+      { name: 'Cheese Omelette', emoji: '🍳', time: 10, serves: 1, tag: 'Quick', course: 'Light bite', ing: ['eggs', 'cheddar', 'butter'] },
+      { name: 'Jacket Potato, Beans & Cheese', emoji: '🥔', time: 20, serves: 1, tag: 'Comfort', course: 'Light bite', ing: ['potatoes', 'baked beans', 'cheddar'] },
+
+      // Sweet
+      { name: 'Eggy Bread', emoji: '🍞', time: 10, serves: 2, tag: 'Brunch', course: 'Sweet', ing: ['bread', 'eggs', 'milk', 'butter'] },
+    ];
+    // Existing dishes without a course are mains, apart from a few lighter ones.
+    const COURSE_OVERRIDES = { 'Pancakes': 'Sweet', 'Cheese & Tomato Toastie': 'Light bite', 'Bean & Cheese Quesadillas': 'Light bite' };
+    RECIPES.forEach((r) => { r.course = r.course || COURSE_OVERRIDES[r.name] || 'Main'; });
+    // ---------- Kitchen equipment ----------
+    const EQUIPMENT = {
+      hob:        { name: 'Hob',           sub: 'Gas or electric', icon: '🔥' },
+      induction:  { name: 'Induction hob', sub: 'Magnetic pans',   icon: '⚡' },
+      oven:       { name: 'Oven',          sub: 'Fan or conventional', icon: '♨️' },
+      grill:      { name: 'Grill',         sub: 'Eye-level or oven', icon: '🔆' },
+      microwave:  { name: 'Microwave',     sub: '',                icon: '📡' },
+      airfryer:   { name: 'Air fryer',     sub: '',                icon: '🌀' },
+      blender:    { name: 'Blender',       sub: 'Jug or stick',    icon: '🥤' },
+      toaster:    { name: 'Toaster',       sub: '',                icon: '🍞' },
+      slowcooker: { name: 'Slow cooker',   sub: '',                icon: '🍲' },
+      kettle:     { name: 'Kettle',        sub: '',                icon: '🫖' },
+    };
+    // Each entry is a list of alternatives; any one of them will do.
+    const HOB = ['hob', 'induction'];
+    const BAKE = ['oven', 'airfryer'];
+    const TOAST = ['toaster', 'grill', 'airfryer', ...HOB];
+    const NEEDS = {
+      'Shakshuka': [HOB], 'Spaghetti Bolognese': [HOB], 'Chicken & Veg Stir-fry': [HOB], 'Chickpea & Spinach Curry': [HOB],
+      'Cheesy Leek & Potato Bake': [BAKE], 'Breakfast Hash': [HOB], 'Chilli con Carne': [HOB], 'Mushroom Risotto': [HOB],
+      'Lemon Garlic Salmon': [BAKE, [...HOB, 'microwave']], 'Red Lentil Soup': [HOB], 'Classic Carbonara': [HOB],
+      'Chorizo & Pea Pasta': [HOB], 'Egg Fried Rice': [HOB], 'Pancakes': [HOB], 'Cheese & Tomato Toastie': [[...HOB, 'grill', 'airfryer']],
+      'Bean & Cheese Quesadillas': [[...HOB, 'airfryer']],
+      'Garlic Bread': [['oven', 'airfryer', 'grill']], 'Tomato Bruschetta': [TOAST], 'Garlic Mushrooms on Toast': [[...HOB, 'airfryer'], TOAST],
+      'Quick Tomato Soup': [HOB], 'Leek & Potato Soup': [HOB], 'Pea Soup': [HOB, ['blender']], 'Prawn Cocktail': [],
+      'Hummus & Toast': [['blender'], TOAST], 'Patatas Bravas': [BAKE, [...HOB, 'microwave']], 'Baked Eggs with Spinach': [BAKE],
+      'Cheesy Stuffed Mushrooms': [['oven', 'airfryer', 'grill']], 'Cheese on Toast': [['grill', 'airfryer', 'oven']],
+      'Beans on Toast': [[...HOB, 'microwave'], TOAST], 'Boiled Egg & Soldiers': [[...HOB, 'airfryer'], TOAST],
+      'Egg Mayo Sandwich': [[...HOB, 'airfryer']], 'Cheese Omelette': [HOB],
+      'Jacket Potato, Beans & Cheese': [['microwave', 'oven', 'airfryer'], [...HOB, 'microwave']], 'Eggy Bread': [HOB],
+    };
+    // Methods and appliance tips are loaded from the server when a recipe is opened.
+    const CONTENT = new Map(); // name -> { method, tips }
+    RECIPES.forEach((r) => { r.needs = NEEDS[r.name] || []; });
+    const groupLabel = (g) => {
+      if (g.length && g.every((e) => HOB.includes(e))) return 'Hob';
+      const names = [...new Set(g.map((e) => (HOB.includes(e) ? 'Hob' : EQUIPMENT[e].name)))];
+      return names.length <= 2 ? names.join(' or ') : names.slice(0, 2).join(', ') + ' or other';
+    };
+
+
+    // ---------- Nutrition ----------
+    // Typical values per 100g (raw unless noted), from standard UK food composition figures: [kcal, protein, carbs, fat].
+    const NUTRIENTS = {
+      'onion': [40, 1.1, 9.3, 0.1], 'garlic': [149, 6.4, 33, 0.5], 'tomatoes': [18, 0.9, 3.9, 0.2], 'potatoes': [77, 2.0, 17, 0.1],
+      'carrots': [41, 0.9, 9.6, 0.2], 'peppers': [31, 1.0, 6.0, 0.3], 'spinach': [23, 2.9, 3.6, 0.4], 'mushrooms': [22, 3.1, 3.3, 0.3],
+      'lemon': [22, 0.4, 6.9, 0.2], 'broccoli': [34, 2.8, 6.6, 0.4], 'leek': [61, 1.5, 14, 0.3], 'chilli': [40, 1.9, 8.8, 0.4],
+      'ginger': [80, 1.8, 18, 0.8], 'spring onions': [32, 1.8, 7.3, 0.2], 'chicken thighs': [135, 19.5, 0, 6.0],
+      'beef mince': [254, 17.2, 0, 20], 'bacon': [215, 16.5, 0, 16.5], 'sausages': [270, 12, 8, 21], 'salmon fillets': [208, 20, 0, 13],
+      'chorizo': [455, 24, 2, 38], 'eggs': [143, 12.6, 0.7, 9.5], 'milk': [47, 3.5, 4.8, 1.7], 'butter': [717, 0.9, 0.1, 81],
+      'cheddar': [416, 25, 0.1, 34.9], 'parmesan': [392, 35.8, 3.2, 25.8], 'double cream': [467, 1.7, 2.7, 50], 'bread': [250, 9, 47, 2.8],
+      'tortilla wraps': [310, 8.5, 52, 7.5], 'pasta': [359, 12.5, 72, 1.5], 'rice': [360, 7, 79, 0.7], 'tinned tomatoes': [21, 1.1, 3.5, 0.2],
+      'chickpeas': [120, 7, 16, 2.6], 'kidney beans': [100, 7, 13.5, 0.5], 'coconut milk': [197, 1.6, 2.8, 20], 'stock cubes': [250, 10, 25, 12],
+      'red lentils': [318, 24, 48, 1.3], 'plain flour': [341, 9.4, 77.7, 1.3], 'baked beans': [78, 4.7, 12.5, 0.4], 'noodles': [380, 12, 71, 4.4],
+      'soy sauce': [53, 8, 4.9, 0.6], 'curry paste': [320, 4, 10, 28], 'frozen peas': [66, 5.4, 9.8, 0.9], 'prawns': [70, 15.4, 0, 0.9],
+      'lettuce': [15, 1.0, 2.0, 0.3], 'mayonnaise': [680, 1, 1.5, 75], 'ketchup': [102, 1.2, 23, 0.2],
+      // Cupboard basics that aren't counted as ingredients
+      'oil': [884, 0, 0, 100], 'sugar': [400, 0, 100, 0],
+    };
+    // Grams per serving, including the cooking oil we assume you have.
+    const PORTIONS = {
+      'Shakshuka': { eggs: 110, 'tinned tomatoes': 200, onion: 40, peppers: 60, garlic: 3, oil: 7 },
+      'Spaghetti Bolognese': { 'beef mince': 125, pasta: 85, 'tinned tomatoes': 100, onion: 40, carrots: 30, garlic: 3, oil: 4 },
+      'Chicken & Veg Stir-fry': { 'chicken thighs': 150, noodles: 65, peppers: 60, broccoli: 70, 'soy sauce': 10, garlic: 3, ginger: 3, oil: 7 },
+      'Chickpea & Spinach Curry': { chickpeas: 120, 'coconut milk': 100, 'curry paste': 20, onion: 40, spinach: 40, rice: 75, oil: 4 },
+      'Cheesy Leek & Potato Bake': { potatoes: 250, leek: 60, cheddar: 35, 'double cream': 60, garlic: 2 },
+      'Breakfast Hash': { potatoes: 200, sausages: 100, bacon: 50, eggs: 55, 'baked beans': 100, oil: 7 },
+      'Chilli con Carne': { 'beef mince': 125, 'kidney beans': 60, 'tinned tomatoes': 100, onion: 40, peppers: 40, chilli: 5, rice: 75, oil: 4 },
+      'Mushroom Risotto': { rice: 85, mushrooms: 125, onion: 40, garlic: 3, parmesan: 20, 'stock cubes': 5, butter: 15, oil: 5 },
+      'Lemon Garlic Salmon': { 'salmon fillets': 130, lemon: 15, garlic: 3, broccoli: 90, potatoes: 200, butter: 10 },
+      'Red Lentil Soup': { 'red lentils': 60, carrots: 60, onion: 40, 'stock cubes': 2.5, 'tinned tomatoes': 100, bread: 50, oil: 4 },
+      'Classic Carbonara': { pasta: 100, bacon: 60, eggs: 55, parmesan: 20, garlic: 3, oil: 3 },
+      'Chorizo & Pea Pasta': { pasta: 100, chorizo: 40, 'frozen peas': 70, 'double cream': 50, parmesan: 10 },
+      'Egg Fried Rice': { rice: 75, eggs: 55, 'frozen peas': 50, 'spring onions': 15, 'soy sauce': 10, oil: 8 },
+      'Pancakes': { 'plain flour': 30, eggs: 25, milk: 75, lemon: 10, butter: 8, sugar: 8 },
+      'Cheese & Tomato Toastie': { bread: 80, cheddar: 40, tomatoes: 50, butter: 10 },
+      'Bean & Cheese Quesadillas': { 'tortilla wraps': 120, cheddar: 40, peppers: 40, 'kidney beans': 60, 'spring onions': 10 },
+      'Garlic Bread': { bread: 60, butter: 15, garlic: 3 },
+      'Tomato Bruschetta': { bread: 60, tomatoes: 100, garlic: 2, oil: 7 },
+      'Garlic Mushrooms on Toast': { mushrooms: 125, garlic: 3, butter: 10, bread: 40 },
+      'Quick Tomato Soup': { 'tinned tomatoes': 200, onion: 50, 'stock cubes': 5, oil: 5 },
+      'Leek & Potato Soup': { leek: 100, potatoes: 125, 'stock cubes': 2.5, oil: 4 },
+      'Pea Soup': { 'frozen peas': 150, onion: 50, 'stock cubes': 5, oil: 4 },
+      'Prawn Cocktail': { prawns: 80, mayonnaise: 20, ketchup: 8, lettuce: 40 },
+      'Hummus & Toast': { chickpeas: 60, garlic: 2, lemon: 8, bread: 40, oil: 8 },
+      'Patatas Bravas': { potatoes: 200, 'tinned tomatoes': 100, garlic: 2, oil: 8 },
+      'Baked Eggs with Spinach': { eggs: 110, spinach: 50, 'double cream': 15 },
+      'Cheesy Stuffed Mushrooms': { mushrooms: 150, cheddar: 30, garlic: 3 },
+      'Cheese on Toast': { bread: 80, cheddar: 40 },
+      'Beans on Toast': { 'baked beans': 200, bread: 80, butter: 8 },
+      'Boiled Egg & Soldiers': { eggs: 110, bread: 80, butter: 8 },
+      'Egg Mayo Sandwich': { eggs: 110, mayonnaise: 20, bread: 80 },
+      'Cheese Omelette': { eggs: 165, cheddar: 30, butter: 7 },
+      'Jacket Potato, Beans & Cheese': { potatoes: 300, 'baked beans': 150, cheddar: 30 },
+      'Eggy Bread': { bread: 80, eggs: 55, milk: 30, butter: 10 },
+    };
+    // Lower-fat swaps: [swap name, per-100g values, share of the original amount to use].
+    const SWAPS = {
+      'beef mince': ['5% fat beef mince', [125, 21.5, 0, 4.5], 1],
+      'chicken thighs': ['chicken breast', [106, 24, 0, 1.1], 1],
+      'bacon': ['bacon medallions', [108, 21, 0, 2.6], 1],
+      'sausages': ['reduced-fat sausages', [170, 14, 8, 9], 1],
+      'cheddar': ['reduced-fat cheddar', [314, 27.7, 0.1, 22], 1],
+      'double cream': ['half-fat crème fraîche', [162, 2.6, 4.6, 15], 1],
+      'butter': ['light spread', [350, 0.5, 0.5, 38], 1],
+      'mayonnaise': ['light mayonnaise', [260, 0.8, 8, 27], 1],
+      'coconut milk': ['light coconut milk', [70, 0.5, 2, 7], 1],
+      'chorizo': ['half the chorizo', [455, 24, 2, 38], 0.5],
+      'oil': ['spray oil', [884, 0, 0, 100], 0.2],
+    };
+    const LIMITS = { lowcal: 400, lowfat: 10, highprotein: 25 }; // kcal, g fat, g protein per serving
+
+    const nutritionOf = (name, lighter) => {
+      const portions = PORTIONS[name] || {};
+      const t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+      const swaps = [];
+      for (const [ing, grams] of Object.entries(portions)) {
+        let n = NUTRIENTS[ing]; let g = grams;
+        if (lighter && SWAPS[ing]) { swaps.push(SWAPS[ing][0]); n = SWAPS[ing][1]; g = grams * SWAPS[ing][2]; }
+        if (!n) continue;
+        t.kcal += n[0] * g / 100; t.protein += n[1] * g / 100; t.carbs += n[2] * g / 100; t.fat += n[3] * g / 100;
+      }
+      return { kcal: Math.round(t.kcal / 5) * 5, protein: Math.round(t.protein), carbs: Math.round(t.carbs), fat: Math.round(t.fat), swaps };
+    };
+
+    // ---------- Diets and allergies ----------
+    // What each ingredient is, for vegetarian, vegan and pescatarian filtering.
+    const DIET_FLAGS = {
+      'chicken thighs': ['meat'], 'beef mince': ['meat'], 'bacon': ['meat'], 'sausages': ['meat'], 'chorizo': ['meat'],
+      'salmon fillets': ['fish'], 'prawns': ['fish'],
+      'milk': ['dairy'], 'butter': ['dairy'], 'cheddar': ['dairy'], 'double cream': ['dairy'],
+      'parmesan': ['dairy', 'rennet'], // traditional Parmesan is made with animal rennet
+      'eggs': ['egg'], 'mayonnaise': ['egg'], 'noodles': ['egg'],
+    };
+    const DIET_EXCLUDES = {
+      any: [], pescatarian: ['meat', 'rennet'], vegetarian: ['meat', 'fish', 'rennet'], vegan: ['meat', 'fish', 'dairy', 'egg', 'rennet'],
+    };
+    const DIET_LABELS = { any: 'No preference', vegetarian: 'Vegetarian', vegan: 'Vegan', pescatarian: 'Pescatarian' };
+    // Allergens: "contains" = always present; "may" = often present depending on the brand.
+    // Deliberately cautious: anything that commonly contains an allergen is treated as containing it.
+    const ALLERGENS = {
+      'bread': { contains: ['gluten'], may: ['soy'] },            // UK bread often has soya flour
+      'tortilla wraps': { contains: ['gluten'], may: ['soy'] },
+      'pasta': { contains: ['gluten'] },
+      'plain flour': { contains: ['gluten'] },
+      'noodles': { contains: ['gluten'], may: ['soy'] },
+      'soy sauce': { contains: ['gluten', 'soy'] },
+      'sausages': { contains: ['gluten'], may: ['soy'] },          // most UK sausages contain rusk
+      'stock cubes': { contains: ['gluten'], may: ['soy'] },       // many stock cubes contain wheat
+      'curry paste': { may: ['gluten', 'nuts', 'soy'] },           // some pastes contain peanuts or cashews
+      'chorizo': { may: ['gluten', 'soy'] },
+      'baked beans': { may: ['gluten'] },
+      'ketchup': { may: ['gluten'] },                              // some use barley malt vinegar
+      'mayonnaise': { may: ['soy'] },                              // often made with soya oil
+      'coconut milk': { may: ['nuts'] },                           // some people with nut allergies avoid coconut
+    };
+    const ALLERGY_LABELS = { gluten: 'Gluten-free', coeliac: 'Coeliac', nuts: 'Nut allergy', soy: 'Soy allergy' };
+    // Certified gluten-free versions that make a recipe safe for gluten-free and coeliac diets.
+    const GF_SWAPS = {
+      'bread': 'gluten-free bread', 'tortilla wraps': 'gluten-free wraps', 'pasta': 'gluten-free pasta', 'plain flour': 'gluten-free plain flour',
+      'stock cubes': 'gluten-free stock cubes', 'sausages': 'gluten-free sausages', 'soy sauce': 'tamari', 'noodles': 'rice noodles',
+    };
+    // Extra advice shown on a recipe for particular diets or allergies.
+    const ING_NOTES = {
+      'stock cubes': { diet: ['vegetarian', 'vegan', 'pescatarian'], text: 'Use vegetable stock cubes.' },
+      'curry paste': { diet: ['vegetarian', 'vegan'], text: 'Use an Indian-style curry paste. Thai pastes often contain shrimp or fish sauce.' },
+      'baked beans': { allergy: ['gluten'], text: 'Check the baked beans label. Most are gluten-free, but not all.' },
+      'ketchup': { allergy: ['gluten'], text: 'Check the ketchup label. Some contain barley malt vinegar.' },
+      'chorizo': { allergy: ['gluten'], text: 'Check the chorizo label for wheat.' },
+    };
+
+    const gfOn = () => allergies.has('gluten') || allergies.has('coeliac');
+    const ingLabel = (i) => (gfOn() && GF_SWAPS[i]) || i;
+    // Things in your kitchen that do the same job as a recipe ingredient.
+    const STAND_INS = { 'stock cubes': ['broth'], 'noodles': ['rice noodles'], 'tomatoes': ['cherry tomatoes'] };
+    const hasIng = (i) => pantry.has(i) || Boolean(gfOn() && GF_SWAPS[i] && pantry.has(GF_SWAPS[i])) || (STAND_INS[i] || []).some((x) => pantry.has(x));
+
+    // Why a recipe isn't suitable, or [] if it is. These exclusions can't be overridden.
+    const unsuitableReasons = (r) => {
+      const reasons = new Set();
+      const banned = DIET_EXCLUDES[dietPref] || [];
+      for (const i of r.ing) {
+        if ((DIET_FLAGS[i] || []).some((f) => banned.includes(f))) reasons.add(DIET_LABELS[dietPref]);
+        const a = ALLERGENS[i] || {};
+        const swapped = Boolean(GF_SWAPS[i]) && gfOn();
+        const contains = (a.contains || []).filter((x) => !(x === 'gluten' && swapped));
+        const may = (a.may || []).filter((x) => !(x === 'gluten' && swapped));
+        if (allergies.has('gluten') && contains.includes('gluten')) reasons.add(ALLERGY_LABELS.gluten);
+        if (allergies.has('coeliac') && (contains.includes('gluten') || may.includes('gluten'))) reasons.add(ALLERGY_LABELS.coeliac);
+        if (allergies.has('nuts') && (contains.includes('nuts') || may.includes('nuts'))) reasons.add(ALLERGY_LABELS.nuts);
+        if (allergies.has('soy') && (contains.includes('soy') || may.includes('soy'))) reasons.add(ALLERGY_LABELS.soy);
+      }
+      return [...reasons];
+    };
+    const dietBadge = (r) => {
+      const flags = new Set(r.ing.flatMap((i) => DIET_FLAGS[i] || []));
+      if (flags.has('meat') || flags.has('rennet')) return null;
+      if (flags.has('fish')) return '🐟 Pescatarian';
+      if (flags.has('dairy') || flags.has('egg')) return '🥕 Vegetarian';
+      return '🌱 Vegan';
+    };
+    const allergenSummary = (r) => {
+      const contains = new Set(); const may = new Set();
+      for (const i of r.ing) {
+        const a = ALLERGENS[i] || {};
+        const skip = (x) => x === 'gluten' && gfOn() && GF_SWAPS[i];
+        (a.contains || []).filter((x) => !skip(x)).forEach((x) => contains.add(x));
+        (a.may || []).filter((x) => !skip(x)).forEach((x) => may.add(x));
+      }
+      return { contains: [...contains], may: [...may].filter((x) => !contains.has(x)) };
+    };
+    const recipeNotes = (r) => {
+      const notes = [];
+      for (const i of r.ing) {
+        const n = ING_NOTES[i];
+        if (!n) continue;
+        if (n.diet && n.diet.includes(dietPref)) notes.push(n.text);
+        if (n.allergy && n.allergy.some((a) => allergies.has(a)) && !allergies.has('coeliac')) notes.push(n.text);
+      }
+      const swaps = gfOn() ? r.ing.filter((i) => GF_SWAPS[i]).map((i) => GF_SWAPS[i]) : [];
+      if (swaps.length) notes.unshift(`Gluten-free version: use ${swaps.join(', ')}.`);
+      return notes;
+    };
+
+    // Lighter swaps that would clash with someone's allergies or gluten-free swaps are skipped.
+    const swapAllowed = (ing) => !(gfOn() && GF_SWAPS[ing]) && !(ing === 'butter' && allergies.has('soy'));
+    const nutritionFor = (r) => {
+      const base = nutritionOf(r.name, false);
+      const portions = PORTIONS[r.name] || {};
+      const t = { kcal: 0, protein: 0, carbs: 0, fat: 0 }; const swaps = [];
+      for (const [ing, grams] of Object.entries(portions)) {
+        let n = NUTRIENTS[ing]; let g = grams;
+        if (SWAPS[ing] && swapAllowed(ing)) { swaps.push(SWAPS[ing][0]); n = SWAPS[ing][1]; g = grams * SWAPS[ing][2]; }
+        if (!n) continue;
+        t.kcal += n[0] * g / 100; t.protein += n[1] * g / 100; t.carbs += n[2] * g / 100; t.fat += n[3] * g / 100;
+      }
+      let lighter = { kcal: Math.round(t.kcal / 5) * 5, protein: Math.round(t.protein), carbs: Math.round(t.carbs), fat: Math.round(t.fat), swaps };
+      if (lighter.kcal >= base.kcal - 10) lighter = null; // not worth suggesting
+      return { base, lighter };
+    };
+    const shownNutrition = (r) => (lighterMode && r.lighter) ? r.lighter : r.nutrition;
+    const mealTarget = () => targets?.kcal ? Math.round(targets.kcal / 3) : null;
+    const nutriTags = (n) => ({
+      lowcal: n.kcal <= LIMITS.lowcal,
+      lowfat: n.fat <= LIMITS.lowfat,
+      highprotein: n.protein >= LIMITS.highprotein,
+      goal: Boolean(mealTarget()) && n.kcal <= mealTarget() * 1.1,
+    });
+
+    const COURSE_LABELS = { 'Starter': ['starter', 'starters'], 'Light bite': ['light bite', 'light bites'], 'Main': ['main', 'mains'], 'Sweet': ['sweet treat', 'sweet treats'] };
+
+    const QUICK = ['eggs', 'bread', 'butter', 'cheddar', 'onion', 'garlic', 'tinned tomatoes', 'potatoes', 'pasta', 'rice', 'stock cubes', 'chicken thighs'];
+
+    // ---------- Shops for ordering ----------
+    const enc = encodeURIComponent;
+    const SHOPS = {
+      ubereats:   { name: 'Uber Eats',    type: 'delivery', bg: '#06c167', fg: '#000', search: (q) => `https://www.ubereats.com/gb/search?q=${enc(q)}`,
+                    note: 'Rapid delivery from supermarkets and convenience stores near you. Sign in and set your address on Uber Eats first.' },
+      deliveroo:  { name: 'Deliveroo',    type: 'delivery', bg: '#00ccbc', fg: '#000', home: 'https://deliveroo.co.uk/',
+                    note: "Deliveroo doesn't support search links, so copy your list, open Deliveroo, choose a grocery shop near you and add each item." },
+      amazon:     { name: 'Amazon',       type: 'delivery', bg: '#ff9900', fg: '#000', search: (q) => `https://www.amazon.co.uk/s?k=${enc(q)}&i=grocery`,
+                    note: 'Searches the Grocery department on Amazon.co.uk.' },
+      tesco:      { name: 'Tesco',        type: 'supermarket', bg: '#00539f', fg: '#fff', home: 'https://www.tesco.com/groceries/', search: (q) => `https://www.tesco.com/shop/en-GB/search?query=${enc(q)}`, note: 'Tesco online groceries. Add your Clubcard to your Tesco account to collect points.' },
+      sainsburys: { name: "Sainsbury's",  type: 'supermarket', bg: '#f06c00', fg: '#fff', home: 'https://www.sainsburys.co.uk/shop/gb/groceries', search: (q) => `https://www.sainsburys.co.uk/gol-ui/SearchResults/${enc(q)}`, note: "Sainsbury's online groceries. Link Nectar in your Sainsbury's account to collect points." },
+      morrisons:  { name: 'Morrisons',    type: 'supermarket', bg: '#00563f', fg: '#ffd200', home: 'https://groceries.morrisons.com/', search: (q) => `https://groceries.morrisons.com/search?q=${enc(q)}`, note: 'Morrisons online groceries. Add your More Card to your Morrisons account to collect points.' },
+      asda:       { name: 'Asda',         type: 'supermarket', bg: '#3d8b37', fg: '#fff', home: 'https://www.asda.com/groceries', search: (q) => `https://www.asda.com/groceries/search/${enc(q)}`, note: 'Asda online groceries.' },
+      waitrose:   { name: 'Waitrose',     type: 'supermarket', bg: '#4b7d3a', fg: '#fff', home: 'https://www.waitrose.com/', search: (q) => `https://www.waitrose.com/ecom/shop/search?searchTerm=${enc(q)}`, note: 'Waitrose online groceries.' },
+      iceland:    { name: 'Iceland',      type: 'supermarket', bg: '#d2212e', fg: '#fff', home: 'https://www.iceland.co.uk/', search: (q) => `https://www.iceland.co.uk/search?q=${enc(q)}`, note: 'Iceland online groceries.' },
+    };
+
+    // ---------- Loyalty schemes ----------
+    const SCHEMES = {
+      tesco:     { name: 'Tesco Clubcard',       shop: 'tesco',      bg: '#00539f', fg: '#ffffff' },
+      nectar:    { name: "Sainsbury's Nectar",   shop: 'sainsburys', bg: '#6c2a8c', fg: '#ffffff' },
+      morrisons: { name: 'Morrisons More Card',  shop: 'morrisons',  bg: '#00563f', fg: '#ffd200' },
+      asda:      { name: 'Asda Rewards',         shop: 'asda',       bg: '#3d8b37', fg: '#ffffff' },
+      lidl:      { name: 'Lidl Plus',                                bg: '#0050aa', fg: '#fff000' },
+      coop:      { name: 'Co-op Membership',                         bg: '#007a9e', fg: '#ffffff' },
+      waitrose:  { name: 'myWaitrose',           shop: 'waitrose',   bg: '#4b7d3a', fg: '#ffffff' },
+      iceland:   { name: 'Iceland Bonus Card',   shop: 'iceland',    bg: '#d2212e', fg: '#ffffff' },
+      sparks:    { name: 'M&S Sparks',                               bg: '#1c1917', fg: '#ffffff' },
+      boots:     { name: 'Boots Advantage Card',                     bg: '#05054b', fg: '#ffffff' },
+      other:     { name: 'Other card',                               bg: '#57534e', fg: '#ffffff' },
+    };
+
+    // ---------- Helpers ----------
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const gbp = (n) => '£' + n.toFixed(2);
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+    const ALIAS = {};
+    Object.entries(CATALOG).forEach(([k, [, , aliases]]) => { ALIAS[k] = k; aliases.forEach((a) => (ALIAS[a] = k)); });
+    const normalise = (raw) => {
+      const t = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!t) return '';
+      return ALIAS[t] || ALIAS[t.replace(/e?s$/, '')] || t;
+    };
+
+    const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+    const save = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} };
+
+    let pantry = new Set(load('pc_pantry', []));
+    let list = load('pc_list', []); // [{name, done}]
+    let filter = 'all';
+    let course = 'all';
+    let cards = load('pc_cards', []); // [{id, scheme, number, nickname}]
+    let equip = new Set(load('pc_equip', []).filter((e) => EQUIPMENT[e]));
+    let showAllEquip = false;
+    let reopenRecipe = null; // recipe to open once someone has unlocked recipes
+    let lighterMode = load('pc_lighter', false);
+    let nutri = 'all';            // nutrition filter: all | lowcal | lowfat | highprotein | goal
+    let sortBy = 'match';         // match | kcal | protein
+    let targets = load('pc_targets', null); // { kcal, protein, carbs, fat }
+    let dietPref = load('pc_diet', 'any');
+    let allergies = new Set(load('pc_allergies', []).filter((a) => ['gluten', 'coeliac', 'nuts', 'soy'].includes(a)));
+
+    // ---------- Mobile menu ----------
+    const menuBtn = $('#menuBtn');
+    const menu = $('#mobileMenu');
+    const setMenu = (open) => {
+      menu.classList.toggle('hidden', !open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      $('#iconOpen').classList.toggle('hidden', open);
+      $('#iconClose').classList.toggle('hidden', !open);
+    };
+    menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
+    menu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setMenu(false); } });
+    document.addEventListener('click', (e) => { if (!e.target.closest('header')) setMenu(false); });
+    window.matchMedia('(min-width: 1280px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+
+    // ---------- Pantry ----------
+    $('#ingredientOptions').innerHTML = Object.keys(CATALOG).map((k) => `<option value="${esc(k)}"></option>`).join('');
+
+    const renderQuick = () => {
+      $('#quickAdd').innerHTML = QUICK.map((q) => {
+        const on = pantry.has(q);
+        return `<button type="button" data-quick="${esc(q)}" aria-pressed="${on}"
+          class="tap px-4 rounded-full border font-medium ${on ? 'bg-orange-600 border-orange-600 text-white' : 'bg-white border-stone-300 text-stone-700 hover:border-orange-400'}">${on ? '✓ ' : '+ '}${esc(cap(q))}</button>`;
+      }).join('');
+    };
+
+    const renderPantry = () => {
+      const items = [...pantry];
+      $('#pantryCount').textContent = items.length;
+      $('#pantryEmpty').classList.toggle('hidden', items.length > 0);
+      $('#clearPantry').classList.toggle('invisible', items.length === 0);
+      $('#pantryChips').innerHTML = items.map((i) => `
+        <li class="inline-flex items-center max-w-full bg-orange-50 border border-orange-200 text-orange-900 rounded-full pl-4 animate-fade-up">
+          <span class="truncate font-medium">${esc(cap(i))}</span>
+          <button type="button" data-remove="${esc(i)}" class="tap inline-flex items-center justify-center rounded-full text-orange-700 hover:bg-orange-100" aria-label="Remove ${esc(i)}">✕</button>
+        </li>`).join('');
+      renderQuick();
+    };
+
+    const addPantry = (raw) => {
+      raw.split(',').map(normalise).filter(Boolean).forEach((i) => pantry.add(i));
+      save('pc_pantry', [...pantry]);
+      renderPantry(); renderRecipes();
+    };
+
+    $('#pantryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('#pantryInput');
+      if (input.value.trim()) addPantry(input.value);
+      input.value = '';
+    });
+    $('#quickAdd').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-quick]'); if (!b) return;
+      const q = b.dataset.quick;
+      pantry.has(q) ? pantry.delete(q) : pantry.add(q);
+      save('pc_pantry', [...pantry]); renderPantry(); renderRecipes();
+    });
+    $('#pantryChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-remove]'); if (!b) return;
+      pantry.delete(b.dataset.remove);
+      save('pc_pantry', [...pantry]); renderPantry(); renderRecipes();
+    });
+    $('#clearPantry').addEventListener('click', () => { pantry.clear(); save('pc_pantry', []); renderPantry(); renderRecipes(); });
+
+    // ---------- Recipes ----------
+    // Best match first: recipes built around your main ingredients (meat, fish, eggs, noodles, rice, broth…) beat ones
+    // that only share garlic or bread, and every missing ingredient counts against a recipe. Then quickest.
+    // With nothing ticked we assume a fully equipped kitchen.
+    const MAIN_INGREDIENTS = new Set(['chicken thighs', 'beef mince', 'bacon', 'sausages', 'salmon fillets', 'chorizo', 'prawns', 'eggs',
+      'pasta', 'rice', 'noodles', 'rice noodles', 'chickpeas', 'kidney beans', 'red lentils', 'potatoes', 'stock cubes', 'coconut milk',
+      'baked beans', 'tortilla wraps', 'plain flour', 'mushrooms', 'leek', 'frozen peas', 'cheddar']);
+    const matchScore = (r) => r.have.reduce((s, i) => s + (MAIN_INGREDIENTS.has(i) ? 3 : 1), 0) - 0.75 * r.missing.length;
+    const canMake = (r) => equip.size === 0 || r.needs.every((g) => g.some((e) => equip.has(e)));
+    const scored = () => RECIPES.map((r) => {
+      const have = r.ing.filter(hasIng);
+      const missing = r.ing.filter((i) => !hasIng(i));
+      const { base, lighter } = nutritionFor(r);
+      const out = { ...r, have, missing, pct: Math.round((have.length / r.ing.length) * 100), kitchenOk: canMake(r),
+        nutrition: base, lighter, unsuitable: unsuitableReasons(r) };
+      out.score = matchScore(out);
+      return out;
+    }).sort((a, b) => (pantry.size ? b.score - a.score : 0) || a.missing.length - b.missing.length || a.time - b.time);
+
+    const pillClass = (on) => on ? 'bg-stone-900 border-stone-900 text-white' : 'bg-white border-stone-300 text-stone-700 hover:border-stone-500';
+    const renderFilters = (readyCount) => {
+      document.querySelectorAll('.filter-btn').forEach((b) => {
+        const on = b.dataset.filter === filter;
+        b.setAttribute('aria-pressed', String(on));
+        b.className = `filter-btn tap shrink-0 px-4 rounded-full border font-semibold ${pillClass(on)}`;
+      });
+      document.querySelectorAll('.course-btn').forEach((b) => {
+        const on = b.dataset.course === course;
+        b.setAttribute('aria-pressed', String(on));
+        b.className = `course-btn tap shrink-0 px-4 rounded-full border font-medium ${pillClass(on)}`;
+      });
+      document.querySelectorAll('[data-ready-count]').forEach((el) => (el.textContent = pantry.size ? `(${readyCount})` : ''));
+    };
+
+    const describeReady = (ready) => {
+      const parts = Object.keys(COURSE_LABELS).map((c) => {
+        const n = ready.filter((r) => r.course === c).length;
+        return n ? `${n} ${COURSE_LABELS[c][n === 1 ? 0 : 1]}` : null;
+      }).filter(Boolean);
+      if (!parts.length) return '';
+      return parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+    };
+
+    const equipRow = (r) => {
+      if (!r.needs.length) return `<p class="mt-3 text-stone-600">🔌 No cooking needed</p>`;
+      return `<ul class="mt-3 flex flex-wrap gap-1.5" aria-label="Equipment needed">${[...new Set(r.needs.map((g) => {
+        const owned = g.find((e) => equip.has(e));
+        if (equip.size === 0) return `<li class="rounded-full px-2.5 py-0.5 text-sm bg-sky-50 text-sky-900 border border-sky-200">${EQUIPMENT[g[0]].icon} ${esc(groupLabel(g))}</li>`;
+        return owned
+          ? `<li class="rounded-full px-2.5 py-0.5 text-sm bg-sky-50 text-sky-900 border border-sky-200">${EQUIPMENT[owned].icon} ${esc(EQUIPMENT[owned].name)}</li>`
+          : `<li class="rounded-full px-2.5 py-0.5 text-sm bg-red-50 text-red-800 border border-red-200">✕ Needs ${esc(groupLabel(g))}</li>`;
+      }))].join('')}</ul>`;
+    };
+
+    // Show appliance-specific tips for what the user has. If a recipe can be made several ways,
+    // prefer the tip for the appliance they own when they lack the default one.
+    const tipsFor = (tips) => {
+      if (equip.size === 0) return Object.entries(tips).filter(([k]) => !k.startsWith('!')).map(([, t]) => t);
+      return Object.entries(tips).filter(([k]) => k.startsWith('!') ? !equip.has(k.slice(1)) : equip.has(k)).map(([, t]) => t);
+    };
+    const methodHTML = (name) => {
+      const c = CONTENT.get(name);
+      if (!c) return `<p class="text-stone-500 flex items-center gap-2"><span class="spinner !w-5 !h-5" aria-hidden="true"></span> Loading method…</p>`;
+      return `<p class="text-stone-600">${esc(c.method)}</p>` +
+        tipsFor(c.tips).map((t) => `<p class="mt-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 px-3 py-2">💡 ${esc(t)}</p>`).join('');
+    };
+    const methodLabel = (name) => {
+      if (access.state !== 'trialing' && access.state !== 'active') return 'Show method 🔒';
+      if (access.state !== 'trialing' || CONTENT.has(name) || access.viewed.has(name)) return 'Show method';
+      return access.recipesUsed >= access.recipeLimit ? 'Show method 🔒' : 'Show method · uses 1 free recipe';
+    };
+
+    const macroBar = (n) => {
+      const p = n.protein * 4, c = n.carbs * 4, f = n.fat * 9, t = p + c + f || 1;
+      return `<div class="mt-2 flex h-2 rounded-full overflow-hidden bg-stone-100" aria-hidden="true">
+        <span class="bg-sky-500" style="width:${(p / t) * 100}%"></span><span class="bg-amber-400" style="width:${(c / t) * 100}%"></span><span class="bg-rose-400" style="width:${(f / t) * 100}%"></span></div>`;
+    };
+    const nutritionPanel = (r) => {
+      const n = shownNutrition(r);
+      const tags = nutriTags(n);
+      const chips = [
+        tags.lowcal && '🔥 Low calorie', tags.lowfat && '💧 Low fat', tags.highprotein && '💪 High protein',
+        tags.goal && '🎯 Fits your goal',
+      ].filter(Boolean);
+      const usingLighter = lighterMode && r.lighter;
+      return `<div class="mt-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-bold"><span class="text-xl">${n.kcal}</span> kcal <span class="font-normal text-stone-500">per serving${usingLighter ? ` · was ${r.nutrition.kcal}` : ''}</span></p>
+            <p class="text-stone-700 tabular-nums"><span class="text-sky-700 font-semibold">P ${n.protein}g</span> · <span class="text-amber-700 font-semibold">C ${n.carbs}g</span> · <span class="text-rose-700 font-semibold">F ${n.fat}g</span></p>
+          </div>
+          <button type="button" data-log-recipe="${esc(r.name)}" class="tap shrink-0 px-3 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100" aria-label="Log ${esc(r.name)} to your food diary">＋ Log</button>
+        </div>
+        ${macroBar(n)}
+        ${chips.length ? `<p class="mt-2 flex flex-wrap gap-1.5 text-sm">${chips.map((c) => `<span class="rounded-full px-2 py-0.5 bg-white border border-stone-200 font-medium">${c}</span>`).join('')}</p>` : ''}
+        ${usingLighter ? `<p class="mt-2 text-sm text-emerald-800">Lighter swaps: ${esc(r.lighter.swaps.join(', '))}</p>`
+          : r.lighter ? `<p class="mt-2 text-sm text-stone-600">💡 Lighter version: ${r.lighter.kcal} kcal, ${r.lighter.fat}g fat with ${esc(r.lighter.swaps.join(', '))}</p>` : ''}
+      </div>`;
+    };
+
+    const recipeCard = (r) => {
+      const cost = r.missing.reduce((s, i) => s + (CATALOG[ingLabel(i)]?.[1] || 0), 0);
+      const allOnList = r.missing.every((m) => list.some((l) => l.name === ingLabel(m)));
+      const badge = dietBadge(r);
+      const notes = recipeNotes(r);
+      const contains = allergenSummary(r);
+      return `
+        <article class="min-w-0 bg-white rounded-2xl border border-stone-200 overflow-hidden flex flex-col animate-fade-up">
+          <div class="h-28 bg-gradient-to-br ${r.course === 'Starter' ? 'from-lime-100 to-emerald-50' : r.course === 'Light bite' ? 'from-amber-100 to-yellow-50' : r.course === 'Sweet' ? 'from-pink-100 to-rose-50' : 'from-orange-100 to-amber-50'} grid place-items-center text-6xl relative">
+            <span aria-hidden="true">${r.emoji}</span>
+            <span class="absolute top-3 left-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-semibold text-stone-700">${esc(r.course)}</span>
+            <span class="absolute top-3 right-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-medium text-stone-600">${esc(r.tag)}</span>
+          </div>
+          <div class="p-5 flex flex-col flex-1">
+            <h3 class="text-lg font-bold">${esc(r.name)}${lighterMode && r.lighter ? ' <span class="text-sm font-semibold text-emerald-700">(lighter)</span>' : ''}</h3>
+            <p class="text-stone-500">⏱ ${r.time} min · 🍽 Serves ${r.serves} · ${r.ing.length} ingredients</p>
+            <div class="mt-3">
+              <div class="flex justify-between font-medium"><span>You have ${r.have.length}/${r.ing.length}</span><span class="${r.pct === 100 ? 'text-green-700' : 'text-orange-700'}">${r.pct}%</span></div>
+              <div class="mt-1 h-2 rounded-full bg-stone-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.pct}" aria-label="Ingredient match">
+                <div class="h-full rounded-full ${r.pct === 100 ? 'bg-green-500' : 'bg-orange-500'}" style="width:${r.pct}%"></div>
+              </div>
+            </div>
+            <ul class="mt-3 flex flex-wrap gap-1.5">
+              ${r.ing.map((i) => `<li class="rounded-full px-2.5 py-0.5 text-sm ${hasIng(i) ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-stone-100 text-stone-600 border border-stone-200'}">${hasIng(i) ? '✓' : '+'} ${esc(ingLabel(i))}</li>`).join('')}
+            </ul>
+            ${equipRow(r)}
+            ${nutritionPanel(r)}
+            <div class="mt-3 flex flex-wrap gap-1.5 text-sm">
+              ${badge ? `<span class="rounded-full px-2.5 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">${badge}</span>` : ''}
+              ${contains.contains.length ? `<span class="rounded-full px-2.5 py-0.5 bg-red-50 text-red-800 border border-red-200">⚠️ Contains ${esc(contains.contains.join(', '))}</span>` : ''}
+              ${contains.may.length ? `<span class="rounded-full px-2.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200">May contain ${esc(contains.may.join(', '))}</span>` : ''}
+              ${!contains.contains.length && !contains.may.length ? `<span class="rounded-full px-2.5 py-0.5 bg-stone-100 text-stone-700 border border-stone-200">No gluten, nut or soy ingredients</span>` : ''}
+            </div>
+            ${notes.map((n) => `<p class="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 px-3 py-2">🌿 ${esc(n)}</p>`).join('')}
+            <details class="mt-3 group" data-recipe="${esc(r.name)}">
+              <summary class="tap flex items-center cursor-pointer font-semibold text-orange-700 list-none">
+                <span class="group-open:hidden">▸ ${esc(methodLabel(r.name))}</span><span class="hidden group-open:inline">▾ Hide method</span>
+              </summary>
+              <div data-method-body>${methodHTML(r.name)}</div>
+            </details>
+            <div class="mt-auto pt-4">
+              ${r.missing.length === 0
+                ? `<p class="tap flex items-center justify-center rounded-xl bg-green-50 text-green-800 font-semibold">✓ You can cook this now</p>`
+                : `<div class="grid grid-cols-[1fr_auto] gap-2">
+                     <button type="button" data-add-missing="${esc(r.name)}" ${allOnList ? 'disabled' : ''}
+                       class="tap min-w-0 px-3 rounded-xl font-semibold ${allOnList ? 'bg-stone-100 text-stone-500' : 'bg-orange-600 text-white hover:bg-orange-700'}">
+                       ${allOnList ? '✓ On your list' : `Add ${r.missing.length} to list · ~${gbp(cost)}`}
+                     </button>
+                     <button type="button" data-order-recipe="${esc(r.name)}" class="tap px-4 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100" aria-label="Order missing ingredients for ${esc(r.name)}">🚚 Order</button>
+                   </div>`}
+            </div>
+          </div>
+        </article>`;
+    };
+
+    const renderRecipes = () => {
+      const scoredAll = scored();
+      const hiddenByDiet = scoredAll.filter((r) => r.unsuitable.length);
+      const everything = scoredAll.filter((r) => !r.unsuitable.length); // never shown, even with "Show them anyway"
+      const dn = $('#dietNotice');
+      dn.classList.toggle('hidden', !hiddenByDiet.length);
+      if (hiddenByDiet.length) {
+        const why = [...new Set(hiddenByDiet.flatMap((r) => r.unsuitable))].join(', ');
+        dn.textContent = `${hiddenByDiet.length} recipe${hiddenByDiet.length === 1 ? ' is' : 's are'} hidden for your dietary needs (${why}).`;
+      }
+      const hiddenByKitchen = everything.filter((r) => !r.kitchenOk);
+      const all = showAllEquip ? everything : everything.filter((r) => r.kitchenOk);
+      const inCourse = all
+        .filter((r) => course === 'all' || r.course === course)
+        .filter((r) => nutri === 'all' || nutriTags(shownNutrition(r))[nutri]);
+      if (sortBy === 'kcal') inCourse.sort((a, b) => shownNutrition(a).kcal - shownNutrition(b).kcal);
+      if (sortBy === 'protein') inCourse.sort((a, b) => shownNutrition(b).protein - shownNutrition(a).protein);
+      const eqNotice = $('#equipNotice');
+      eqNotice.classList.toggle('hidden', hiddenByKitchen.length === 0);
+      if (hiddenByKitchen.length) {
+        $('#equipNoticeText').textContent = showAllEquip
+          ? `Showing all recipes, including ${hiddenByKitchen.length} that need equipment you haven't ticked.`
+          : `${hiddenByKitchen.length} recipe${hiddenByKitchen.length === 1 ? ' is' : 's are'} hidden because ${hiddenByKitchen.length === 1 ? 'it needs' : 'they need'} equipment you haven't ticked.`;
+        $('#equipToggle').textContent = showAllEquip ? 'Hide them' : 'Show them anyway';
+      }
+      const readyAll = everything.filter((r) => r.missing.length === 0 && r.kitchenOk);
+      let shown = inCourse.filter((r) => filter === 'all' || (filter === 'ready' ? r.missing.length === 0 && r.kitchenOk : r.missing.length > 0 && r.missing.length <= 2));
+
+      // When nothing is ready yet, suggest the recipes that are closest instead of showing an empty page.
+      const notice = $('#recipeNotice');
+      notice.classList.add('hidden');
+      if (filter === 'ready' && shown.length === 0 && inCourse.length) {
+        const fewest = Math.min(...inCourse.map((r) => r.missing.length));
+        shown = inCourse.filter((r) => r.missing.length <= fewest + 1).slice(0, 6);
+        notice.textContent = pantry.size
+          ? `Nothing's ready yet. The closest ${shown.length === 1 ? 'match is' : 'matches are'} just ${fewest} ingredient${fewest === 1 ? '' : 's'} away. Starters and light bites need the fewest.`
+          : 'Add a few ingredients to see what you can make. Starters and light bites like cheese on toast need just 2–3.';
+        notice.classList.remove('hidden');
+      }
+
+      const readyText = describeReady(readyAll);
+      $('#recipeSummary').textContent = !pantry.size
+        ? 'Add ingredients to see which recipes you can cook.'
+        : readyText ? `You can make ${readyText} right now.` : 'Nothing is ready yet. The closest matches are first.';
+      $('#recipeEmpty').classList.toggle('hidden', shown.length > 0);
+      renderFilters(readyAll.length);
+      // Keep open recipes open when the cards are redrawn, and open one waiting from the paywall.
+      const keepOpen = new Set([...document.querySelectorAll('#recipeGrid details[open]')].map((d) => d.dataset.recipe));
+      if (reopenRecipe) keepOpen.add(reopenRecipe);
+      $('#recipeGrid').innerHTML = shown.map(recipeCard).join('');
+      document.querySelectorAll('#recipeGrid details[data-recipe]').forEach((d) => {
+        if (keepOpen.has(d.dataset.recipe) && (CONTENT.has(d.dataset.recipe) || d.dataset.recipe === reopenRecipe)) d.open = true;
+      });
+      renderNutriFilters();
+      scheduleWorld();
+      renderWorld();
+    };
+
+    document.querySelectorAll('.filter-btn').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.filter; renderRecipes(); }));
+    document.querySelectorAll('.course-btn').forEach((b) => b.addEventListener('click', () => { course = b.dataset.course; renderRecipes(); }));
+    $('#recipeGrid').addEventListener('click', (e) => {
+      const add = e.target.closest('[data-add-missing]');
+      if (add) {
+        const r = RECIPES.find((x) => x.name === add.dataset.addMissing);
+        r.ing.filter((i) => !hasIng(i)).map(ingLabel).forEach(addToList);
+        saveList();
+        return;
+      }
+      const order = e.target.closest('[data-order-recipe]');
+      if (order) {
+        const r = RECIPES.find((x) => x.name === order.dataset.orderRecipe);
+        openOrder(r.ing.filter((i) => !hasIng(i)).map(ingLabel), `for ${r.name}`);
+      }
+    });
+
+    // ---------- Grocery list ----------
+    function addToList(raw) {
+      const name = normalise(raw);
+      if (!name) return;
+      const existing = list.find((l) => l.name === name);
+      if (existing) existing.done = false; else list.push({ name, done: false });
+    }
+    function saveList() { save('pc_list', list); renderList(); renderRecipes(); }
+
+    const renderList = () => {
+      const remaining = list.filter((l) => !l.done);
+      const total = remaining.reduce((s, l) => s + (CATALOG[l.name]?.[1] || 0), 0);
+      $('#listTotal').textContent = gbp(total);
+      $('#listRemaining').textContent = remaining.length;
+      $('#listItems').textContent = list.length;
+      document.querySelectorAll('[data-list-count]').forEach((el) => (el.textContent = remaining.length));
+      $('#listEmpty').classList.toggle('hidden', list.length > 0);
+
+      const groups = {};
+      list.forEach((l, idx) => { const a = CATALOG[l.name]?.[0] || 'Other'; (groups[a] ||= []).push({ ...l, idx }); });
+
+      $('#listGroups').innerHTML = AISLES.filter((a) => groups[a]).map((a) => `
+        <div class="min-w-0 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+          <h3 class="font-bold flex items-center gap-2"><span aria-hidden="true">${AISLE_ICONS[a]}</span>${esc(a)}</h3>
+          <ul class="mt-2 divide-y divide-stone-200">
+            ${groups[a].map((l) => `
+              <li class="flex items-center gap-1">
+                <label class="tap flex-1 min-w-0 flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" data-toggle="${l.idx}" ${l.done ? 'checked' : ''} class="w-5 h-5 shrink-0 accent-orange-600" />
+                  <span class="truncate ${l.done ? 'line-through text-stone-400' : ''}">${esc(cap(l.name))}</span>
+                </label>
+                <span class="shrink-0 text-stone-500 ${l.done ? 'line-through' : ''}">${CATALOG[l.name] ? gbp(CATALOG[l.name][1]) : '—'}</span>
+                <button type="button" data-del="${l.idx}" class="tap shrink-0 inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50" aria-label="Remove ${esc(l.name)}">✕</button>
+              </li>`).join('')}
+          </ul>
+        </div>`).join('');
+    };
+
+    $('#listForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('#listInput');
+      input.value.split(',').forEach(addToList);
+      input.value = '';
+      saveList();
+    });
+    $('#listGroups').addEventListener('change', (e) => {
+      const t = e.target.closest('[data-toggle]'); if (!t) return;
+      list[+t.dataset.toggle].done = t.checked; saveList();
+    });
+    $('#listGroups').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-del]'); if (!b) return;
+      list.splice(+b.dataset.del, 1); saveList();
+    });
+    $('#clearTicked').addEventListener('click', () => { list = list.filter((l) => !l.done); saveList(); });
+    $('#shareList').addEventListener('click', async () => {
+      const remaining = list.filter((l) => !l.done);
+      const status = $('#shareStatus');
+      if (!remaining.length) { status.textContent = 'Nothing left to buy.'; return; }
+      const text = 'PantryChefGo grocery list:\n' + remaining.map((l) => '• ' + cap(l.name)).join('\n');
+      try {
+        if (navigator.share) { await navigator.share({ title: 'Grocery list', text }); status.textContent = ''; }
+        else { await navigator.clipboard.writeText(text); status.textContent = 'List copied to clipboard.'; }
+      } catch (err) { if (err?.name !== 'AbortError') status.textContent = 'Couldn’t share. Try copying manually.'; }
+    });
+
+    // ---------- Order online ----------
+    const orderDialog = $('#orderDialog');
+    let orderItems = [];
+    let orderShop = load('pc_shop', 'ubereats');
+
+    const shopOrder = () => {
+      const linked = new Set(cards.map((c) => SCHEMES[c.scheme]?.shop).filter(Boolean));
+      const ids = Object.keys(SHOPS);
+      return [
+        ...ids.filter((id) => SHOPS[id].type === 'delivery'),
+        ...ids.filter((id) => SHOPS[id].type === 'supermarket' && linked.has(id)),
+        ...ids.filter((id) => SHOPS[id].type === 'supermarket' && !linked.has(id)),
+      ].map((id) => ({ id, ...SHOPS[id], linked: linked.has(id) }));
+    };
+
+    const renderOrder = () => {
+      if (!SHOPS[orderShop]) orderShop = 'ubereats';
+      const shop = SHOPS[orderShop];
+      $('#orderServices').innerHTML = shopOrder().map((sh) => {
+        const on = sh.id === orderShop;
+        return `<button type="button" role="radio" aria-checked="${on}" data-shop="${sh.id}"
+          class="tap min-w-0 flex flex-col items-start justify-center gap-0.5 px-3 py-2 rounded-xl border-2 text-left ${on ? 'border-orange-600 bg-orange-50' : 'border-stone-200 bg-white hover:border-stone-400'}">
+          <span class="flex items-center gap-2 font-semibold min-w-0"><span class="w-3 h-3 rounded-full shrink-0" style="background:${sh.bg}"></span><span class="truncate">${esc(sh.name)}</span></span>
+          <span class="text-sm text-stone-500">${sh.linked ? '💳 Your card' : sh.type === 'delivery' ? 'Delivery app' : 'Supermarket'}</span>
+        </button>`;
+      }).join('');
+      $('#orderServiceNote').textContent = shop.note;
+
+      $('#orderItems').innerHTML = shop.search
+        ? orderItems.map((i) => `
+            <li class="flex items-center justify-between gap-3 py-1">
+              <span class="min-w-0 truncate font-medium">${esc(cap(i))}</span>
+              <a href="${esc(shop.search(i))}" target="_blank" rel="noopener noreferrer"
+                 class="tap shrink-0 inline-flex items-center px-4 rounded-xl font-semibold hover:opacity-90" style="background:${shop.bg};color:${shop.fg}">Find on ${esc(shop.name)} ↗</a>
+            </li>`).join('')
+        : orderItems.map((i) => `<li class="py-2 font-medium">${esc(cap(i))}</li>`).join('') + `
+            <li class="py-3"><a href="${esc(shop.home)}" target="_blank" rel="noopener noreferrer" data-copy-open
+               class="tap w-full inline-flex items-center justify-center px-4 rounded-xl font-semibold hover:opacity-90" style="background:${shop.bg};color:${shop.fg}">Copy list &amp; open ${esc(shop.name)} ↗</a></li>`;
+    };
+
+    const listText = (items) => 'Shopping list from PantryChefGo:\n' + items.map((i) => '• ' + cap(i)).join('\n');
+    const copyText = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } };
+
+    function openOrder(items, context) {
+      orderItems = items;
+      $('#orderSubtitle').textContent = `${items.length} item${items.length === 1 ? '' : 's'} ${context}`;
+      $('#orderStatus').textContent = '';
+      renderOrder();
+      orderDialog.showModal();
+    }
+
+    $('#orderServices').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-shop]'); if (!b) return;
+      orderShop = b.dataset.shop; save('pc_shop', orderShop); renderOrder();
+    });
+    $('#orderItems').addEventListener('click', async (e) => {
+      if (e.target.closest('[data-copy-open]')) await copyText(listText(orderItems));
+    });
+    $('#orderCopy').addEventListener('click', async () => {
+      $('#orderStatus').textContent = (await copyText(listText(orderItems))) ? 'List copied. Paste it into the shop’s search or notes.' : 'Couldn’t copy automatically. Select the items above instead.';
+    });
+    $('#orderList').addEventListener('click', () => {
+      const remaining = list.filter((l) => !l.done).map((l) => l.name);
+      if (!remaining.length) { $('#shareStatus').textContent = 'Nothing left to buy. Add items first.'; return; }
+      openOrder(remaining, 'from your grocery list');
+    });
+
+    // Close dialogs with the ✕ button or by tapping the backdrop.
+    document.querySelectorAll('dialog').forEach((d) => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+
+    // ---------- Loyalty cards ----------
+    $('#cardScheme').innerHTML = `<option value="" disabled selected>Choose a card…</option>` +
+      Object.entries(SCHEMES).map(([id, sc]) => `<option value="${id}">${esc(sc.name)}</option>`).join('');
+
+    const cleanNumber = (raw) => raw.replace(/[\s-]/g, '').toUpperCase();
+    const groupNumber = (n) => n.replace(/(.{4})(?=.)/g, '$1 ');
+    const saveCards = () => { save('pc_cards', cards); renderCards(); };
+
+    const renderCards = () => {
+      $('#cardEmpty').classList.toggle('hidden', cards.length > 0);
+      $('#cardList').innerHTML = cards.map((c) => {
+        const sc = SCHEMES[c.scheme] || SCHEMES.other;
+        const shop = sc.shop && SHOPS[sc.shop];
+        return `
+        <li class="min-w-0 animate-fade-up">
+          <button type="button" data-show-card="${esc(c.id)}" class="w-full text-left rounded-2xl p-5 aspect-[1.586] flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow"
+                  style="background:${sc.bg};color:${sc.fg}" aria-label="Show barcode for ${esc(c.nickname || sc.name)}">
+            <span class="flex items-start justify-between gap-2">
+              <span class="min-w-0">
+                <span class="block text-lg font-extrabold leading-tight">${esc(sc.name)}</span>
+                ${c.nickname ? `<span class="block opacity-90 truncate">${esc(c.nickname)}</span>` : ''}
+              </span>
+              <span class="shrink-0 text-2xl" aria-hidden="true">💳</span>
+            </span>
+            <span class="block">
+              <span class="block text-xl font-bold tracking-widest tabular-nums">•••• ${esc(c.number.slice(-4))}</span>
+              <span class="block opacity-90">Tap to show barcode</span>
+            </span>
+          </button>
+          <div class="mt-2 flex gap-2">
+            ${shop ? `<a href="${esc(shop.home)}" target="_blank" rel="noopener noreferrer" class="tap flex-1 inline-flex items-center justify-center px-3 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100">Shop ${esc(shop.name)} ↗</a>` : '<span class="flex-1"></span>'}
+            <button type="button" data-del-card="${esc(c.id)}" class="tap px-4 rounded-xl border border-stone-300 bg-white font-semibold text-stone-600 hover:text-red-700 hover:border-red-300 hover:bg-red-50" aria-label="Remove ${esc(c.nickname || sc.name)}">Remove</button>
+          </div>
+        </li>`;
+      }).join('');
+    };
+
+    $('#cardForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const err = $('#cardError');
+      const scheme = $('#cardScheme').value;
+      const number = cleanNumber($('#cardNumber').value);
+      const nickname = $('#cardName').value.trim();
+      const fail = (msg) => { err.textContent = msg; err.classList.remove('hidden'); };
+      if (!SCHEMES[scheme]) return fail('Choose which card this is.');
+      if (!/^[0-9A-Z]{6,24}$/.test(number)) return fail('Enter the card number using 6–24 letters or digits.');
+      if (cards.some((c) => c.scheme === scheme && c.number === number)) return fail('That card is already saved.');
+      err.classList.add('hidden');
+      cards.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), scheme, number, nickname });
+      e.target.reset();
+      saveCards();
+    });
+
+    $('#cardList').addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del-card]');
+      if (del) {
+        const c = cards.find((x) => x.id === del.dataset.delCard);
+        if (c && confirm(`Remove ${c.nickname || SCHEMES[c.scheme]?.name || 'this card'} from this device?`)) {
+          cards = cards.filter((x) => x.id !== c.id); saveCards();
+        }
+        return;
+      }
+      const show = e.target.closest('[data-show-card]');
+      if (show) {
+        const c = cards.find((x) => x.id === show.dataset.showCard); if (!c) return;
+        const sc = SCHEMES[c.scheme] || SCHEMES.other;
+        $('#cardDialogTitle').textContent = c.nickname ? `${sc.name} · ${c.nickname}` : sc.name;
+        $('#cardDialogNumber').textContent = groupNumber(c.number);
+        const svg = $('#cardBarcode');
+        svg.innerHTML = '';
+        try {
+          if (!window.JsBarcode) throw new Error('Barcode library not loaded');
+          JsBarcode(svg, c.number, { format: 'CODE128', displayValue: false, margin: 8, height: 100, width: 2 });
+          const w = svg.getAttribute('width'), h = svg.getAttribute('height');
+          if (w && h) svg.setAttribute('viewBox', `0 0 ${parseFloat(w)} ${parseFloat(h)}`);
+          svg.removeAttribute('width'); svg.removeAttribute('height');
+          svg.parentElement.classList.remove('hidden');
+        } catch { svg.parentElement.classList.add('hidden'); }
+        $('#cardDialog').showModal();
+      }
+    });
+
+    // ---------- Kitchen equipment UI ----------
+    const renderEquip = () => {
+      $('#equipChips').innerHTML = Object.entries(EQUIPMENT).map(([id, e]) => {
+        const on = equip.has(id);
+        return `<button type="button" data-equip="${id}" aria-pressed="${on}"
+          class="tap min-w-0 flex items-center gap-3 px-3 py-2 rounded-xl border-2 text-left ${on ? 'border-orange-600 bg-orange-50' : 'border-stone-200 bg-white hover:border-stone-400'}">
+          <span class="text-2xl shrink-0" aria-hidden="true">${e.icon}</span>
+          <span class="min-w-0">
+            <span class="block font-semibold leading-snug">${esc(e.name)}</span>
+            <span class="block text-sm leading-snug ${on ? 'text-orange-700' : 'text-stone-500'}">${on ? '✓ I have this' : esc(e.sub || 'Tap to add')}</span>
+          </span>
+        </button>`;
+      }).join('');
+      const notes = [];
+      if (equip.size === 0) notes.push('Nothing ticked, so all recipes are shown.');
+      else notes.push(`${equip.size} appliance${equip.size === 1 ? '' : 's'} selected.`);
+      if (equip.has('induction')) notes.push('Induction tip: use pans with a magnetic base. If a fridge magnet sticks to the bottom, it will work.');
+      if (equip.has('airfryer')) notes.push('Air fryer times are shown in each recipe’s method where they apply.');
+      $('#equipNote').textContent = notes.join(' ');
+    };
+    const saveEquip = () => { save('pc_equip', [...equip]); renderEquip(); renderRecipes(); };
+    $('#equipChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-equip]'); if (!b) return;
+      const id = b.dataset.equip;
+      equip.has(id) ? equip.delete(id) : equip.add(id);
+      saveEquip();
+    });
+    $('#equipAll').addEventListener('click', () => { equip = new Set(Object.keys(EQUIPMENT)); saveEquip(); });
+    $('#equipClear').addEventListener('click', () => { equip.clear(); showAllEquip = false; saveEquip(); });
+    $('#equipToggle').addEventListener('click', () => { showAllEquip = !showAllEquip; renderRecipes(); });
+
+    // ---------- Accounts, free month and subscription ----------
+    const IDENTITY_URL = 'https://esm.sh/@netlify/identity@2.0.1';
+    let identity = null;
+    let selectedPlan = load('pc_plan', 'monthly');
+    let authMode = 'signup';
+    const access = { state: 'loading', recipesUsed: 0, recipeLimit: 10, viewed: new Set(), plan: null, trialAvailable: true };
+    const PLAN_INFO = {
+      monthly: { name: 'Monthly', price: '£1.79', per: 'a month', note: 'Cancel anytime' },
+      yearly: { name: 'Yearly', price: '£15', per: 'a year', note: 'Save £6.48 a year', badge: 'Best value' },
+    };
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+
+    const toast = (msg) => {
+      const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add('hidden'), 5000);
+    };
+    const showError = (el, msg) => { el.textContent = msg; el.classList.toggle('hidden', !msg); };
+
+    const getCookie = (name) => document.cookie.split('; ').find((c) => c.startsWith(name + '='))?.slice(name.length + 1);
+    async function api(path, body) {
+      const call = () => fetch(path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${decodeURIComponent(getCookie('nf_jwt') || '')}` },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      let res = await call();
+      if (res.status === 401 && identity) { await identity.getUser(); res = await call(); }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.message || 'Something went wrong. Please try again.'), { code: data.error, status: res.status, data });
+      return data;
+    }
+
+    const planCards = (name) => Object.entries(PLAN_INFO).map(([id, p]) => {
+      const on = id === selectedPlan;
+      return `<button type="button" role="radio" aria-checked="${on}" data-plan="${id}" data-plan-group="${name}"
+        class="tap relative text-left rounded-2xl border-2 p-4 ${on ? 'border-orange-600 bg-orange-50' : 'border-stone-200 bg-white hover:border-stone-400'}">
+        ${p.badge ? `<span class="absolute -top-3 right-3 rounded-full bg-orange-600 text-white text-sm font-semibold px-2.5">${p.badge}</span>` : ''}
+        <span class="flex items-center gap-2 font-semibold"><span class="w-5 h-5 rounded-full border-2 grid place-items-center ${on ? 'border-orange-600' : 'border-stone-400'}">${on ? '<span class="w-2.5 h-2.5 rounded-full bg-orange-600"></span>' : ''}</span>${p.name}</span>
+        <span class="mt-1 block"><span class="text-2xl font-extrabold">${p.price}</span> <span class="text-stone-600">${p.per}</span></span>
+        <span class="block text-sm text-stone-600">${p.note}</span>
+      </button>`;
+    }).join('');
+
+    const renderPlans = () => {
+      $('#gatePlans').innerHTML = planCards('gate');
+      $('#limitPlans').innerHTML = planCards('limit');
+      const p = PLAN_INFO[selectedPlan];
+      const trial = access.trialAvailable;
+      $('#planTitle').textContent = trial ? 'Start your free month' : 'Subscribe to PantryChefGo';
+      $('#planIntro').textContent = trial
+        ? `You've chosen ${p.name.toLowerCase()} (${p.price} ${p.per}). Add a card, Apple Pay or Google Pay to start. You won't be charged today.`
+        : `You've already had a free month, so your ${p.name.toLowerCase()} plan (${p.price} ${p.per}) starts today.`;
+      $('#planTerms').innerHTML = (trial ? [
+        'Free for 30 days, with up to 10 recipes',
+        `Then ${p.price} ${p.per} (VAT included), charged automatically`,
+        'Used all 10 recipes early? Choose to start your plan then, or cancel',
+        'Cancel anytime from your account',
+      ] : [`${p.price} ${p.per}, starting today`, 'Unlimited recipes', 'Cancel anytime from your account']).map((t) => `<li>✓ ${esc(t)}</li>`).join('');
+      $('#checkoutBtn').textContent = trial ? 'Add payment & start free month' : `Subscribe · ${p.price} ${p.per}`;
+      $('#limitContinue').textContent = `Continue · ${p.price} ${p.per}, starting today`;
+      $('#limitTerms').textContent = `Continuing ends your free month now. You'll be charged ${p.price} today using the payment method you added, then ${p.price} ${p.per} after that. Recipes become unlimited.`;
+    };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-plan]'); if (!b) return;
+      selectedPlan = b.dataset.plan; save('pc_plan', selectedPlan); renderPlans();
+    });
+
+    const showPanel = (name) => {
+      document.querySelectorAll('[data-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.panel !== name));
+    };
+    const setAuthMode = (mode) => {
+      authMode = mode;
+      $('#authTitle').textContent = mode === 'signup' ? 'Create your account' : 'Welcome back';
+      $('#authIntro').textContent = mode === 'signup'
+        ? 'One tap with your Google account. No new password to remember.'
+        : 'Log in with the Google account you used to join.';
+      showError($('#authError'), ''); showError($('#googleError'), '');
+    };
+
+    // Anyone can browse. The paywall opens only when someone tries to see a recipe's method or use their diary.
+    const gate = $('#gate');
+    let pendingRecipe = null;
+    const GATE_REASON = 'Start your free month to see full methods, appliance tips and your food diary. Includes 10 recipes, then £1.79 a month or £15 a year. Cancel anytime.';
+    const setGatePanel = () => {
+      if (access.state === 'signed_out') { showPanel('auth'); setAuthMode(authMode); }
+      else if (access.state === 'none') showPanel('plan');
+      else if (access.state === 'payment_issue') showPanel('payment');
+      else if (access.state === 'loading') showPanel('loading');
+    };
+    function openGate({ reason, recipe, mode } = {}) {
+      pendingRecipe = recipe || null;
+      if (mode) authMode = mode;
+      $('#gateReason').textContent = reason || GATE_REASON;
+      setMenu(false);
+      setGatePanel();
+      if (!gate.open) gate.showModal();
+    }
+    gate.addEventListener('close', () => { if (!isEntitled()) pendingRecipe = null; });
+
+    const applyAccess = () => {
+      const entitled = access.state === 'trialing' || access.state === 'active';
+      document.body.classList.toggle('signed-in', Boolean(access.user));
+      document.querySelectorAll('[data-user-email]').forEach((el) => (el.textContent = access.user?.email || ''));
+      if (!entitled) setGatePanel();
+      // Signed in with a plan while the paywall was open: close it and open the recipe they picked.
+      const resume = entitled && gate.open;
+      if (resume) { reopenRecipe = pendingRecipe; pendingRecipe = null; }
+      renderBanner();
+      renderPlans();
+      renderAccount();
+      renderRecipes();
+      if (resume) {
+        gate.close();
+        const d = reopenRecipe && document.querySelector(`details[data-recipe="${CSS.escape(reopenRecipe)}"]`);
+        if (d) d.scrollIntoView({ block: 'center' });
+      }
+    };
+
+    const renderBanner = () => {
+      const banner = $('#trialBanner');
+      const messages = {
+        signed_out: ['Browse everything for free. Start your free month to unlock full recipes.', 'Start free month'],
+        none: ['Choose a plan to unlock full recipes. Your first month is free if you haven\u2019t had one.', 'Choose plan'],
+        payment_issue: ['There\u2019s a problem with your payment. Update your payment method to keep using recipes.', 'Fix payment'],
+      };
+      banner.classList.toggle('hidden', !(access.state === 'trialing' || messages[access.state]));
+      if (messages[access.state]) { [$('#trialText').textContent, $('#trialAction').textContent] = messages[access.state]; }
+      if (access.state === 'trialing') {
+        const left = Math.max(0, access.recipeLimit - access.recipesUsed);
+        $('#trialText').textContent = left
+          ? `Free month: ${access.recipesUsed} of ${access.recipeLimit} free recipes used · ends ${fmtDate(access.trialEndsAt)}`
+          : `You've used all ${access.recipeLimit} free recipes. Continue with a plan or cancel your trial.`;
+        $('#trialAction').textContent = left ? 'Start plan' : 'Choose';
+      }
+    };
+
+    const setAccount = (data) => {
+      Object.assign(access, data, { viewed: new Set(data.viewedRecipes || []) });
+      if (data.plan) { selectedPlan = data.plan; }
+      applyAccess();
+      if (access.state === 'trialing' || access.state === 'active') syncNutrition();
+    };
+
+    async function refreshAccount() {
+      try { setAccount(await api('/api/account')); }
+      catch (err) {
+        if (err.status === 401) { access.state = 'signed_out'; access.user = null; applyAccess(); return; }
+        $('#gateErrorMsg').textContent = err.message; access.state = 'error'; applyAccess();
+        if (gate.open) showPanel('error');
+      }
+    }
+
+    // Opening a recipe fetches its method. During the free month this uses one of the 10 free recipes.
+    $('#recipeGrid').addEventListener('toggle', async (e) => {
+      const d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.open || !d.dataset.recipe) return;
+      const name = d.dataset.recipe;
+      if (CONTENT.has(name)) return;
+      if (!isEntitled()) {
+        d.open = false;
+        openGate({ recipe: name, mode: 'signup', reason: `Start your free month to see how to make ${name}, plus every other recipe. Includes 10 recipes, then £1.79 a month or £15 a year. Cancel anytime.` });
+        return;
+      }
+      try {
+        const data = await api('/api/recipes/open', { name });
+        CONTENT.set(name, { method: data.method, tips: data.tips || {} });
+        afterUnlock(name, data, d, methodHTML);
+      } catch (err) { await unlockFailed(err, name, d); }
+    }, true);
+
+    // Shared by recipe-book and worldwide recipes once a method has loaded (or failed to).
+    function afterUnlock(key, data, d, render) {
+      if (reopenRecipe === key) reopenRecipe = null;
+      if (typeof data.recipesUsed === 'number') {
+        const before = access.recipesUsed;
+        access.recipesUsed = data.recipesUsed; access.viewed.add(key);
+        if (data.recipesUsed >= access.recipeLimit && before < access.recipeLimit) toast(`That was your last free recipe. Continue with a plan to unlock all recipes.`);
+        else if (data.recipesUsed > before) toast(`${access.recipeLimit - data.recipesUsed} free recipe${access.recipeLimit - data.recipesUsed === 1 ? '' : 's'} left this month.`);
+        renderBanner(); renderAccount();
+        const label = d.querySelector('summary .group-open\\:hidden');
+        if (label) label.textContent = '▸ Show method';
+      }
+      const body = document.querySelector(`details[data-recipe="${CSS.escape(key)}"] [data-method-body]`);
+      if (body) body.innerHTML = render(key);
+    }
+    async function unlockFailed(err, key, d) {
+      d.open = false;
+      if (err.code === 'trial_limit') openLimitDialog();
+      else if (err.status === 401 || err.code === 'subscription_required' || err.code === 'payment_issue') { await refreshAccount(); if (!isEntitled()) openGate({ recipe: key }); }
+      else toast(err.message);
+    }
+
+    const openLimitDialog = () => { showError($('#limitError'), ''); renderPlans(); $('#limitDialog').showModal(); };
+    $('#trialAction').addEventListener('click', () => {
+      if (access.state === 'trialing') openLimitDialog();
+      else openGate({ mode: 'signup' });
+    });
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-signin-btn]')) openGate({ mode: 'login', reason: 'Log in to see full recipes and your food diary. New here? Your first month is free.' }); });
+    $('#accountStartPlan').addEventListener('click', () => { $('#accountDialog').close(); openLimitDialog(); });
+
+    const busy = async (btn, fn) => {
+      const label = btn.textContent; btn.disabled = true; btn.textContent = 'Please wait…';
+      try { await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+    };
+
+    $('#limitContinue').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+      try {
+        setAccount(await api('/api/subscription/start', { plan: selectedPlan }));
+        $('#limitDialog').close();
+        toast(`Your ${PLAN_INFO[selectedPlan].name.toLowerCase()} plan has started. Enjoy unlimited recipes!`);
+      } catch (err) { showError($('#limitError'), err.message); }
+    }));
+    $('#limitCancel').addEventListener('click', (e) => {
+      if (!confirm("Cancel your free trial? You won't be charged, and you'll lose access to PantryChefGo.")) return;
+      busy(e.currentTarget, async () => {
+        try {
+          setAccount(await api('/api/subscription/cancel-trial', {}));
+          $('#limitDialog').close();
+          toast('Your free trial has been cancelled. You have not been charged.');
+        } catch (err) { showError($('#limitError'), err.message); }
+      });
+    });
+
+    $('#checkoutBtn').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+      showError($('#planError'), '');
+      try { location.href = (await api('/api/checkout', { plan: selectedPlan })).url; }
+      catch (err) {
+        if (err.code === 'already_subscribed') return refreshAccount();
+        showError($('#planError'), err.message);
+      }
+    }));
+
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-billing-portal]'); if (!b) return;
+      busy(b, async () => {
+        try { location.href = (await api('/api/billing-portal', {})).url; }
+        catch (err) { toast(err.message); }
+      });
+    });
+
+    const renderAccount = () => {
+      const rows = [];
+      const stateLabel = { trialing: 'Free month', active: 'Active', payment_issue: 'Payment problem', none: 'No plan' }[access.state];
+      if (stateLabel) rows.push(['Status', stateLabel]);
+      if (access.plan) rows.push(['Plan', `${PLAN_INFO[access.plan].name} · ${PLAN_INFO[access.plan].price} ${PLAN_INFO[access.plan].per}`]);
+      if (access.state === 'trialing') {
+        rows.push(['Free recipes', `${access.recipesUsed} of ${access.recipeLimit} used`]);
+        rows.push([access.cancelAtPeriodEnd ? 'Trial ends' : 'First payment', fmtDate(access.trialEndsAt)]);
+      } else if (access.state === 'active' && access.renewsAt) {
+        rows.push([access.cancelAtPeriodEnd ? 'Ends' : 'Renews', fmtDate(access.renewsAt)]);
+      }
+      $('#accountDetails').innerHTML = rows.map(([k, v]) => `<dt class="text-stone-500">${esc(k)}</dt><dd class="font-semibold">${esc(v)}</dd>`).join('');
+      $('#accountStartPlan').classList.toggle('hidden', access.state !== 'trialing');
+    };
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-account-btn]')) { setMenu(false); renderAccount(); $('#accountDialog').showModal(); }
+    });
+
+    document.addEventListener('click', async (e) => {
+      if (!e.target.closest('[data-logout]')) return;
+      try { await identity?.logout(); } catch {}
+      CONTENT.clear();
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      Object.assign(access, { state: 'signed_out', user: null });
+      authMode = 'login'; resetNutrition(); applyAccess(); renderDiary();
+      toast('You\u2019ve logged out. You can keep browsing.');
+    });
+
+    // Sign up / log in
+    $('#emailToggle').addEventListener('click', (e) => {
+      const open = $('#authForm').classList.toggle('hidden') === false;
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      if (open) $('#authEmail').focus();
+    });
+
+    // Google sign-in leaves the site and comes back, so remember what they were doing to reopen it afterwards.
+    const OAUTH_RETURN = 'pc_oauth_return';
+    $('#googleBtn').addEventListener('click', () => {
+      showError($('#googleError'), '');
+      if (!identity) return showError($('#googleError'), 'Sign-in is still loading. Please try again.');
+      try { sessionStorage.setItem(OAUTH_RETURN, JSON.stringify({ recipe: pendingRecipe, reason: $('#gateReason').textContent })); } catch {}
+      $('#googleBtn').disabled = true;
+      try { identity.oauthLogin('google'); }
+      catch (err) {
+        if (/Redirecting/i.test(String(err?.message))) return; // Expected: the browser is moving to Google.
+        $('#googleBtn').disabled = false; showError($('#googleError'), authMessage(err));
+      }
+    });
+    // Coming back from the browser's back button after the redirect started: make the button usable again.
+    window.addEventListener('pageshow', () => { $('#googleBtn').disabled = false; });
+    document.querySelectorAll('[data-back-to-login]').forEach((b) => b.addEventListener('click', () => { showPanel('auth'); setAuthMode('login'); $('#authForm').classList.remove('hidden'); $('#emailToggle').setAttribute('aria-expanded', 'true'); }));
+    $('#forgotBtn').addEventListener('click', () => { $('#forgotEmail').value = $('#authEmail').value; showError($('#forgotMsg'), ''); showPanel('forgot'); });
+
+    const authMessage = (err) => {
+      if (err?.name === 'MissingIdentityError') return 'Sign-in is not available right now.';
+      // Identity sometimes sends only an error code, which the client shows as "code: undefined". Tidy that up first.
+      const msg = String(err?.message || '').replace(/:\s*(undefined|null)\s*$/i, '').trim();
+      // The team's Identity usage limit has been reached, so Netlify is refusing new accounts. Existing members can still log in.
+      if (/usage_exceeded|usage exceeded/i.test(msg)) return "We couldn't sign you in just now. Please try again in a few minutes.";
+      if (/access_denied|cancel/i.test(msg)) return 'Google sign-in was cancelled. You can try again whenever you like.';
+      if (/^[a-z]+(_[a-z]+)+$/.test(msg)) return 'Something went wrong. Please try again.';
+      if (/confirm/i.test(msg)) return 'Please confirm your email first. Check your inbox and spam folder for the link.';
+      if (err?.status === 401 || /invalid_grant|password invalid/i.test(msg)) return 'Invalid email or password.';
+      if (err?.status === 403) return 'New signups are closed at the moment.';
+      if (err?.status === 422) return msg || 'Check your email and password.';
+      if (err?.status === 429) return 'Too many attempts. Please wait a few minutes and try again.';
+      return msg || 'Something went wrong. Please try again.';
+    };
+
+    $('#authForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = $('#authEmail').value.trim();
+      const password = $('#authPassword').value;
+      const err = $('#authError');
+      if (!/^\S+@\S+\.\S+$/.test(email)) return showError(err, 'Enter a valid email address.');
+      if (!password) return showError(err, 'Enter your password.');
+      busy($('#authSubmit'), async () => {
+        showError(err, '');
+        try {
+          if (!identity) throw new Error('Sign-in is still loading. Please try again.');
+          await identity.login(email, password);
+          access.state = 'loading'; applyAccess();
+          await refreshAccount();
+        } catch (e2) { showError(err, authMessage(e2)); }
+      });
+    });
+
+    $('#forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('#forgotMsg');
+      try {
+        await identity.requestPasswordRecovery($('#forgotEmail').value.trim());
+        msg.className = 'text-green-700'; msg.textContent = 'If that email has an account, a reset link is on its way.';
+      } catch (err) { msg.className = 'text-red-700'; msg.textContent = authMessage(err); }
+    });
+
+    $('#recoveryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = $('#recoveryPassword').value;
+      if (pw.length < 8) return showError($('#recoveryError'), 'Use at least 8 characters.');
+      try { await identity.updateUser({ password: pw }); toast('Password updated.'); access.state = 'loading'; applyAccess(); await refreshAccount(); }
+      catch (err) { showError($('#recoveryError'), authMessage(err)); }
+    });
+
+    async function initAccess() {
+      applyAccess();
+      try { identity = await import(IDENTITY_URL); }
+      catch { $('#gateErrorMsg').textContent = "Couldn't load sign-in. Check your connection and try again."; access.state = 'error'; applyAccess(); showPanel('error'); return; }
+
+      // If Google sign-in fails or is cancelled, Identity comes back with #error=...&error_description=... in the address.
+      let oauthReturn = null;
+      try { oauthReturn = JSON.parse(sessionStorage.getItem(OAUTH_RETURN) || 'null'); sessionStorage.removeItem(OAUTH_RETURN); } catch {}
+      const hashParams = new URLSearchParams(location.hash.slice(1));
+      if (hashParams.get('error')) {
+        const desc = hashParams.get('error_description');
+        const msg = authMessage(new Error(desc ? `${hashParams.get('error')}: ${desc}` : hashParams.get('error')));
+        history.replaceState(null, '', location.pathname + location.search);
+        if (oauthReturn) { access.state = 'signed_out'; applyAccess(); openGate({ recipe: oauthReturn.recipe, reason: oauthReturn.reason }); showError($('#googleError'), msg); oauthReturn = null; }
+        else toast(msg);
+      }
+
+      try {
+        const result = await identity.handleAuthCallback();
+        if (result?.type === 'oauth') history.replaceState(null, '', location.pathname + location.search);
+        else oauthReturn = null;
+        if (result?.type === 'recovery') { access.state = 'signed_out'; applyAccess(); openGate({ reason: 'Choose a new password to finish resetting it.' }); showPanel('recovery'); return; }
+        if (result?.type === 'confirmation') toast('Email confirmed. Welcome to PantryChefGo!');
+      } catch (err) { toast(authMessage(err)); }
+
+      const params = new URLSearchParams(location.search);
+      const checkout = params.get('checkout');
+      if (checkout) history.replaceState(null, '', location.pathname + location.hash);
+
+      const user = await identity.getUser();
+      if (!user) { access.state = 'signed_out'; applyAccess(); return; }
+      await refreshAccount();
+      // Back from Google: carry on where they left off, e.g. choosing a plan for their free month.
+      if (oauthReturn) {
+        if (!isEntitled()) openGate({ recipe: oauthReturn.recipe, reason: oauthReturn.reason });
+        else toast(`Welcome${user.name ? ', ' + user.name.split(' ')[0] : ''}! You're logged in.`);
+      }
+      // Stripe can take a moment to report a brand-new subscription.
+      for (let i = 0; checkout === 'success' && access.state === 'none' && i < 4; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        await refreshAccount();
+      }
+      if (checkout === 'success' && access.state === 'trialing') toast('Your free month has started. Enjoy!');
+      else if (checkout === 'success' && access.state === 'active') toast('Thanks for subscribing!');
+      else if (checkout === 'cancelled') toast('Checkout cancelled. You have not been charged.');
+
+      identity.onAuthChange((event) => { if (event === 'logout') { Object.assign(access, { state: 'signed_out', user: null }); applyAccess(); } });
+    }
+
+    // ---------- Dietary needs ----------
+    const chipClass = (on) => `tap min-w-0 px-3 rounded-xl border-2 font-semibold text-left ${on ? 'border-orange-600 bg-orange-50' : 'border-stone-200 bg-white hover:border-stone-400'}`;
+    const DIET_ICONS = { any: '🍽', vegetarian: '🥕', vegan: '🌱', pescatarian: '🐟' };
+    const ALLERGY_ICONS = { gluten: '🌾', coeliac: '🚫', nuts: '🥜', soy: '🫘' };
+    const ALLERGY_SUB = { gluten: 'No gluten ingredients', coeliac: 'Strict, incl. may contain', nuts: 'Peanuts & tree nuts', soy: 'Incl. soya flour & oil' };
+    function renderDiet() {
+      $('#dietChips').innerHTML = Object.entries(DIET_LABELS).map(([id, label]) =>
+        `<button type="button" role="radio" aria-checked="${dietPref === id}" data-diet="${id}" class="${chipClass(dietPref === id)}">${DIET_ICONS[id]} ${esc(label)}</button>`).join('');
+      $('#allergyChips').innerHTML = Object.entries(ALLERGY_LABELS).map(([id, label]) => {
+        const on = allergies.has(id);
+        return `<button type="button" aria-pressed="${on}" data-allergy="${id}" class="${chipClass(on)} py-2">
+          <span class="block">${ALLERGY_ICONS[id]} ${esc(label)}${on ? ' ✓' : ''}</span><span class="block text-sm font-normal text-stone-500">${ALLERGY_SUB[id]}</span></button>`;
+      }).join('');
+      const help = [];
+      if (dietPref === 'vegetarian' || dietPref === 'vegan' || dietPref === 'pescatarian') help.push("Parmesan is left out because it's traditionally made with animal rennet.");
+      if (gfOn()) help.push('Recipes with bread, pasta, wraps, stock cubes and similar are shown with certified gluten-free versions, which are added to your list when you shop.');
+      if (allergies.has('coeliac')) help.push('Coeliac mode also hides recipes with ingredients that often contain gluten depending on the brand.');
+      if (allergies.has('nuts')) help.push('Curry pastes and coconut milk are excluded as they can contain or be made alongside nuts.');
+      if (allergies.has('soy')) help.push('Bread, wraps, stock cubes, sausages and mayonnaise are excluded as they commonly contain soya.');
+      $('#dietHelp').textContent = help.join(' ');
+    }
+    let dietSaveTimer;
+    function saveDiet() {
+      save('pc_diet', dietPref); save('pc_allergies', [...allergies]);
+      renderDiet(); renderRecipes();
+      clearTimeout(dietSaveTimer);
+      if (isEntitled()) dietSaveTimer = setTimeout(() => api('/api/profile', { diet: dietPref, allergies: [...allergies] }).catch((e) => toast(e.message)), 600);
+    }
+    $('#dietChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-diet]'); if (!b) return;
+      dietPref = b.dataset.diet; saveDiet();
+    });
+    $('#allergyChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-allergy]'); if (!b) return;
+      const id = b.dataset.allergy;
+      if (allergies.has(id)) { allergies.delete(id); if (id === 'gluten') allergies.delete('coeliac'); }
+      else { allergies.add(id); if (id === 'coeliac') allergies.add('gluten'); }
+      saveDiet();
+    });
+
+    // ---------- Nutrition filters ----------
+    function renderNutriFilters() {
+      document.querySelectorAll('.nutri-btn').forEach((b) => {
+        const on = b.dataset.nutri === nutri;
+        b.setAttribute('aria-pressed', String(on));
+        b.className = `nutri-btn tap shrink-0 px-4 rounded-full border font-medium ${pillClass(on)}`;
+      });
+      const t = $('#lighterToggle');
+      t.setAttribute('aria-checked', String(lighterMode));
+      t.textContent = `🥗 Lighter swaps: ${lighterMode ? 'on' : 'off'}`;
+      t.className = `tap shrink-0 px-4 rounded-full border font-medium ${lighterMode ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-stone-300 text-stone-700 hover:border-stone-500'}`;
+      $('#sortSelect').value = sortBy;
+    }
+    document.querySelectorAll('.nutri-btn').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.nutri === 'goal' && !targets?.kcal) {
+        toast('Set your daily targets in the calorie calculator first.');
+        $('#nutrition').scrollIntoView();
+        return;
+      }
+      nutri = b.dataset.nutri; renderRecipes();
+    }));
+    $('#lighterToggle').addEventListener('click', () => { lighterMode = !lighterMode; save('pc_lighter', lighterMode); renderRecipes(); });
+    $('#sortSelect').addEventListener('change', (e) => { sortBy = e.target.value; renderRecipes(); });
+
+    // ---------- Calorie calculator ----------
+    const ACTIVITY_FACTORS = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725, athlete: 1.9 };
+    const calc = { units: 'metric', sex: null, goal: 'maintain' };
+    const round1 = (n) => Math.round(n * 10) / 10;
+    function calcTargets({ sex, age, cm, kg, activity, goal }) {
+      const bmr = 10 * kg + 6.25 * cm - 5 * age + (sex === 'male' ? 5 : -161);
+      const factor = ACTIVITY_FACTORS[activity];
+      const tdee = bmr * factor;
+      let kcal = goal === 'lose' ? tdee - 500 : goal === 'gain' ? tdee + 300 : tdee;
+      const floor = sex === 'male' ? 1500 : 1200;
+      let floored = false;
+      if (kcal < floor) { kcal = Math.min(floor, tdee); floored = true; }
+      kcal = Math.round(kcal / 10) * 10;
+      const perKg = goal === 'maintain' ? (factor >= 1.725 ? 1.8 : 1.6) : 2.0;
+      const protein = Math.round(Math.min(perKg * kg, (kcal * 0.35) / 4));
+      const fat = Math.round((kcal * 0.25) / 9);
+      const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+      return { kcal, protein, carbs, fat, bmr: Math.round(bmr), tdee: Math.round(tdee), floored };
+    }
+    function renderCalcControls() {
+      const pickClass = (on) => `tap rounded-xl border-2 font-semibold px-2 ${on ? 'border-orange-600 bg-orange-50' : 'border-stone-200 bg-white hover:border-stone-400'}`;
+      document.querySelectorAll('.units-btn').forEach((b) => { const on = b.dataset.units === calc.units; b.setAttribute('aria-pressed', String(on)); b.className = `units-btn ${pickClass(on)}`; });
+      document.querySelectorAll('.sex-btn').forEach((b) => { const on = b.dataset.sex === calc.sex; b.setAttribute('aria-pressed', String(on)); b.className = `sex-btn ${pickClass(on)}`; });
+      document.querySelectorAll('.goal-btn').forEach((b) => { const on = b.dataset.goal === calc.goal; b.setAttribute('aria-pressed', String(on)); b.className = `goal-btn ${pickClass(on)}`; });
+      document.querySelector('[data-metric]').classList.toggle('hidden', calc.units !== 'metric');
+      document.querySelector('[data-imperial]').classList.toggle('hidden', calc.units !== 'imperial');
+    }
+    const readBody = () => {
+      if (calc.units === 'metric') return { cm: Number($('#calcCm').value), kg: Number($('#calcKg').value) };
+      const cm = ((Number($('#calcFt').value) || 0) * 12 + (Number($('#calcIn').value) || 0)) * 2.54;
+      const kg = ((Number($('#calcSt').value) || 0) * 14 + (Number($('#calcLb').value) || 0)) * 0.45359237;
+      return { cm: round1(cm), kg: round1(kg) };
+    };
+    const fillBody = (cm, kg) => {
+      if (cm) { $('#calcCm').value = round1(cm); const inches = Math.round(cm / 2.54); $('#calcFt').value = Math.floor(inches / 12); $('#calcIn').value = inches % 12; }
+      if (kg) { $('#calcKg').value = round1(kg); const lb = kg / 0.45359237; $('#calcSt').value = Math.floor(lb / 14); $('#calcLb').value = round1(lb % 14); }
+    };
+    document.querySelectorAll('.units-btn').forEach((b) => b.addEventListener('click', () => {
+      const { cm, kg } = readBody(); calc.units = b.dataset.units; fillBody(cm, kg); renderCalcControls();
+    }));
+    document.querySelectorAll('.sex-btn').forEach((b) => b.addEventListener('click', () => { calc.sex = b.dataset.sex; renderCalcControls(); }));
+    document.querySelectorAll('.goal-btn').forEach((b) => b.addEventListener('click', () => { calc.goal = b.dataset.goal; renderCalcControls(); }));
+
+    const fillTargets = (t) => { $('#tKcal').value = t.kcal; $('#tProtein').value = t.protein; $('#tCarbs').value = t.carbs; $('#tFat').value = t.fat; };
+    function showResult(r) {
+      const goalText = { lose: 'To lose fat at about 0.5kg (1lb) a week', maintain: 'To maintain your weight', gain: 'To build muscle with minimal fat gain' }[calc.goal];
+      $('#calcExplain').textContent = r
+        ? `Your body uses about ${r.bmr.toLocaleString('en-GB')} kcal a day at rest, and about ${r.tdee.toLocaleString('en-GB')} kcal with your activity. ${goalText}, aim for about ${r.kcal.toLocaleString('en-GB')} kcal a day, roughly ${Math.round(r.kcal / 3)} kcal per meal across three meals.${r.floored ? ' We haven’t gone lower than a safe minimum for most adults.' : ''}`
+        : 'Your saved daily targets:';
+      $('#calcResult').classList.remove('hidden');
+    }
+    $('#calcForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#calcError');
+      const age = Number($('#calcAge').value);
+      const { cm, kg } = readBody();
+      const activity = $('#calcActivity').value;
+      if (!calc.sex) return showError(err, 'Choose female or male.');
+      if (!(age >= 18 && age <= 100)) return showError(err, 'This calculator is for adults aged 18 to 100.');
+      if (!(cm >= 120 && cm <= 230)) return showError(err, 'Enter a height between 120 and 230 cm (about 4ft to 7ft 6in).');
+      if (!(kg >= 35 && kg <= 300)) return showError(err, 'Enter a weight between 35 and 300 kg (about 5st 7lb to 47st).');
+      showError(err, '');
+      const r = calcTargets({ sex: calc.sex, age, cm, kg, activity, goal: calc.goal });
+      fillTargets(r); showResult(r);
+      await saveTargets({ kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat }, { sex: calc.sex, age, heightCm: cm, weightKg: kg, activity, goal: calc.goal, units: calc.units });
+    });
+    $('#targetsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const t = { kcal: Number($('#tKcal').value), protein: Number($('#tProtein').value), carbs: Number($('#tCarbs').value), fat: Number($('#tFat').value) };
+      if (!(t.kcal >= 800 && t.kcal <= 6000)) return showError($('#targetsError'), 'Daily calories must be between 800 and 6,000.');
+      if (![t.protein, t.carbs, t.fat].every((n) => n >= 0 && n <= 1000)) return showError($('#targetsError'), 'Enter macros in grams.');
+      showError($('#targetsError'), '');
+      await saveTargets(t);
+    });
+    async function saveTargets(t, body = {}) {
+      targets = t; save('pc_targets', targets);
+      renderDiary(); renderRecipes();
+      if (!isEntitled()) return;
+      try { await api('/api/profile', { ...body, targets: t }); toast('Targets saved to your account.'); }
+      catch (err) { toast(err.message); }
+    }
+
+    // ---------- Food diary ----------
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+    const today = () => ymd(new Date());
+    let diaryDay = today();
+    let diary = new Map(); // day -> entries
+    let diaryLoaded = new Set(); // days fetched
+    let nutritionSynced = false;
+    const isEntitled = () => access.state === 'trialing' || access.state === 'active';
+
+    function resetNutrition() { diary = new Map(); diaryLoaded = new Set(); nutritionSynced = false; diaryDay = today(); }
+
+    async function loadWeek(day) {
+      const from = addDays(day, -6);
+      const { entries } = await api(`/api/log?from=${from}&to=${day}`);
+      for (let d = from; d <= day; d = addDays(d, 1)) { diary.set(d, []); diaryLoaded.add(d); }
+      for (const e of entries) diary.get(e.eatenOn)?.push(e);
+    }
+
+    async function syncNutrition() {
+      if (nutritionSynced) return;
+      nutritionSynced = true;
+      try {
+        const { profile } = await api('/api/profile');
+        if (profile) {
+          dietPref = profile.diet || 'any';
+          allergies = new Set(profile.allergies || []);
+          save('pc_diet', dietPref); save('pc_allergies', [...allergies]);
+          if (profile.targets) { targets = profile.targets; save('pc_targets', targets); fillTargets(targets); showResult(null); }
+          if (profile.sex) calc.sex = profile.sex;
+          if (profile.goal) calc.goal = profile.goal;
+          if (profile.units) calc.units = profile.units;
+          if (profile.age) $('#calcAge').value = profile.age;
+          if (profile.activity) $('#calcActivity').value = profile.activity;
+          fillBody(profile.heightCm, profile.weightKg);
+        } else if (dietPref !== 'any' || allergies.size || targets) {
+          // First time on this account: keep what was set on this device.
+          await api('/api/profile', { diet: dietPref, allergies: [...allergies], ...(targets ? { targets } : {}) });
+        }
+        renderCalcControls(); renderDiet(); renderRecipes();
+        await loadWeek(diaryDay);
+        renderDiary();
+      } catch (err) {
+        nutritionSynced = false;
+        if (err.status !== 401 && err.status !== 402) toast(err.message);
+      }
+    }
+
+    const fmtDay = (day) => {
+      if (day === today()) return 'Today';
+      if (day === addDays(today(), -1)) return 'Yesterday';
+      return new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    };
+    const totals = (entries) => entries.reduce((t, e) => ({ kcal: t.kcal + e.kcal, protein: t.protein + e.protein, carbs: t.carbs + e.carbs, fat: t.fat + e.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+
+    function renderDiary() {
+      const entries = diary.get(diaryDay) || [];
+      const t = totals(entries);
+      $('#dayLabel').textContent = fmtDay(diaryDay);
+      $('#dayNext').disabled = diaryDay >= today();
+      $('#dayNext').classList.toggle('opacity-40', diaryDay >= today());
+      const rows = [
+        ['Calories', 'kcal', t.kcal, targets?.kcal, 'bg-orange-500'],
+        ['Protein', 'g', t.protein, targets?.protein, 'bg-sky-500'],
+        ['Carbs', 'g', t.carbs, targets?.carbs, 'bg-amber-400'],
+        ['Fat', 'g', t.fat, targets?.fat, 'bg-rose-400'],
+      ];
+      $('#intakeBars').innerHTML = rows.map(([label, unit, eaten, target, color]) => {
+        const pct = target ? Math.min(100, (eaten / target) * 100) : 0;
+        const over = target && eaten > target;
+        const left = target ? Math.round(target - eaten) : null;
+        return `<div>
+          <div class="flex items-baseline justify-between gap-2"><span class="font-semibold">${label}</span>
+            <span class="tabular-nums text-stone-700">${Math.round(eaten).toLocaleString('en-GB')}${target ? ` / ${target.toLocaleString('en-GB')}` : ''} ${unit}
+            ${target ? `<span class="${over ? 'text-red-700' : 'text-stone-500'}"> · ${over ? `${Math.abs(left).toLocaleString('en-GB')} over` : `${left.toLocaleString('en-GB')} left`}</span>` : ''}</span></div>
+          <div class="mt-1 h-3 rounded-full bg-stone-200 overflow-hidden" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${target || 0}" aria-valuenow="${Math.round(eaten)}">
+            <div class="h-full rounded-full ${over ? 'bg-red-500' : color}" style="width:${target ? pct : 0}%"></div></div>
+        </div>`;
+      }).join('');
+      $('#noTargets').classList.toggle('hidden', Boolean(targets?.kcal));
+
+      const week = [];
+      for (let i = 6; i >= 0; i--) { const d = addDays(diaryDay, -i); if (diaryLoaded.has(d) && (diary.get(d) || []).length) week.push(totals(diary.get(d)).kcal); }
+      $('#weekAvg').textContent = week.length
+        ? `7-day average: ${Math.round(week.reduce((a, b) => a + b, 0) / week.length).toLocaleString('en-GB')} kcal a day, across ${week.length} logged day${week.length === 1 ? '' : 's'}.`
+        : '';
+
+      $('#logEmpty').classList.toggle('hidden', entries.length > 0);
+      $('#logList').classList.toggle('hidden', entries.length === 0);
+      $('#logList').innerHTML = entries.map((e) => `
+        <li class="flex items-center gap-2 pl-4">
+          <div class="min-w-0 flex-1 py-2">
+            <p class="font-semibold truncate">${esc(e.name)}${e.servings !== 1 ? ` <span class="font-normal text-stone-500">× ${e.servings}</span>` : ''}</p>
+            <p class="text-sm text-stone-600 tabular-nums">${e.kcal} kcal · P ${Math.round(e.protein)}g · C ${Math.round(e.carbs)}g · F ${Math.round(e.fat)}g</p>
+          </div>
+          <button type="button" data-del-log="${e.id}" class="tap shrink-0 inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50" aria-label="Remove ${esc(e.name)}">✕</button>
+        </li>`).join('');
+    }
+
+    async function goToDay(day) {
+      diaryDay = day; renderDiary();
+      if (!diaryLoaded.has(day) && isEntitled()) {
+        try { await loadWeek(day); } catch (err) { toast(err.message); }
+        renderDiary();
+      }
+    }
+    $('#dayPrev').addEventListener('click', () => goToDay(addDays(diaryDay, -1)));
+    $('#dayNext').addEventListener('click', () => { if (diaryDay < today()) goToDay(addDays(diaryDay, 1)); });
+
+    async function addLog(entry) {
+      const { entry: saved } = await api('/api/log', entry);
+      if (diaryLoaded.has(saved.eatenOn)) { diary.get(saved.eatenOn).push(saved); }
+      if (saved.eatenOn !== diaryDay) await goToDay(saved.eatenOn); else renderDiary();
+      return saved;
+    }
+    $('#logList').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-del-log]'); if (!b) return;
+      const id = Number(b.dataset.delLog);
+      try {
+        await api('/api/log/delete', { id });
+        diary.set(diaryDay, (diary.get(diaryDay) || []).filter((x) => x.id !== id));
+        renderDiary();
+      } catch (err) { toast(err.message); }
+    });
+    $('#customLogForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#customError');
+      const name = $('#cName').value.trim();
+      const kcal = Number($('#cKcal').value);
+      if (!isEntitled()) { openGate({ mode: 'signup', reason: 'Start your free month to keep a food diary and track your macros.' }); return; }
+      if (!name) return showError(err, 'Name the food.');
+      if ($('#cKcal').value === '' || !(kcal >= 0 && kcal <= 5000)) return showError(err, 'Enter calories between 0 and 5,000.');
+      showError(err, '');
+      try {
+        await addLog({ eatenOn: diaryDay, name, servings: 1, kcal: Math.round(kcal), protein: Number($('#cProtein').value) || 0, carbs: Number($('#cCarbs').value) || 0, fat: Number($('#cFat').value) || 0 });
+        e.target.reset(); toast(`${name} added to your diary.`);
+      } catch (e2) { showError(err, e2.message); }
+    });
+
+    // Log a recipe from its card
+    let logTarget = null; let logServings = 1;
+    const SERVING_OPTIONS = [0.5, 1, 1.5, 2];
+    const logNutrition = () => {
+      const n = shownNutrition(logTarget);
+      return { kcal: Math.round(n.kcal * logServings), protein: round1(n.protein * logServings), carbs: round1(n.carbs * logServings), fat: round1(n.fat * logServings) };
+    };
+    function renderLogDialog() {
+      $('#logServings').innerHTML = SERVING_OPTIONS.map((v) => `<button type="button" role="radio" aria-checked="${v === logServings}" data-serv="${v}"
+        class="tap rounded-xl border-2 font-semibold ${v === logServings ? 'border-orange-600 bg-orange-50' : 'border-stone-200 hover:border-stone-400'}">${v === 0.5 ? '½' : v === 1.5 ? '1½' : v}</button>`).join('');
+      const n = logNutrition();
+      $('#logTotals').innerHTML = `<strong>${n.kcal} kcal</strong> · <span class="text-sky-700">P ${Math.round(n.protein)}g</span> · <span class="text-amber-700">C ${Math.round(n.carbs)}g</span> · <span class="text-rose-700">F ${Math.round(n.fat)}g</span>`;
+    }
+    $('#recipeGrid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-log-recipe]'); if (!b) return;
+      if (!isEntitled()) { openGate({ mode: 'signup', reason: 'Start your free month to log meals and track your calories and macros. Includes 10 recipes, then £1.79 a month or £15 a year.' }); return; }
+      const r = scored().find((x) => x.name === b.dataset.logRecipe); if (!r) return;
+      logTarget = r; logServings = 1;
+      $('#logRecipeName').textContent = r.name + (lighterMode && r.lighter ? ' (lighter)' : '');
+      $('#logDate').max = today(); $('#logDate').value = diaryDay;
+      showError($('#logError'), '');
+      renderLogDialog();
+      $('#logDialog').showModal();
+    });
+    $('#logServings').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-serv]'); if (!b) return;
+      logServings = Number(b.dataset.serv); renderLogDialog();
+    });
+    $('#logForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const day = $('#logDate').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today()) return showError($('#logError'), 'Choose today or an earlier date.');
+      busy(e.submitter || $('#logForm button[type=submit]'), async () => {
+        try {
+          const n = logNutrition();
+          await addLog({ eatenOn: day, name: $('#logRecipeName').textContent, recipe: logTarget.name, servings: logServings, ...n });
+          $('#logDialog').close();
+          toast(`Logged ${n.kcal} kcal to ${fmtDay(day).toLowerCase() === 'today' ? 'today' : fmtDay(day)}.`);
+        } catch (err) { showError($('#logError'), err.message); }
+      });
+    });
+
+    // ---------- Worldwide recipe search ----------
+    // Dishes from any cuisine that fit what's in your kitchen, suggested by the server. Ready-now meals come first.
+    const WORLD_DIET_OK = { any: ['vegan', 'vegetarian', 'pescatarian', 'meat'], pescatarian: ['vegan', 'vegetarian', 'pescatarian'], vegetarian: ['vegan', 'vegetarian'], vegan: ['vegan'] };
+    const WORLD_DIET_BADGE = { vegan: '🌱 Vegan', vegetarian: '🥕 Vegetarian', pescatarian: '🐟 Pescatarian' };
+    const world = { key: '', status: 'idle', recipes: [], message: '' };
+    const worldCache = new Map();
+    let worldTimer = null;
+
+    const worldQuery = () => ({ ingredients: [...pantry].sort(), diet: dietPref, allergies: [...allergies].sort(), equipment: [...equip].sort() });
+
+    // Waits a moment after the last change, so ticking several ingredients runs one search.
+    function scheduleWorld() {
+      const q = worldQuery();
+      const key = JSON.stringify(q);
+      if (key === world.key) return;
+      clearTimeout(worldTimer);
+      world.key = key;
+      if (!q.ingredients.length) return Object.assign(world, { status: 'idle', recipes: [], message: '' });
+      if (worldCache.has(key)) return Object.assign(world, { status: 'done', recipes: worldCache.get(key), message: '' });
+      Object.assign(world, { status: 'loading', recipes: [], message: '' });
+      worldTimer = setTimeout(() => fetchWorld(q, key), 800);
+    }
+
+    // Fresh searches stream one dish per line, so cards appear as soon as each dish is found.
+    async function fetchWorld(q, key) {
+      const got = [];
+      const stale = () => world.key !== key;
+      let recipes = null;
+      try {
+        const res = await fetch('/api/world-recipes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) });
+        if (!(res.headers.get('content-type') || '').includes('ndjson')) {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.error || !Array.isArray(data.recipes)) throw new Error(data.message || "Recipe search isn't available right now. Please try again.");
+          recipes = data.recipes;
+        } else {
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '';
+          const handle = (line) => {
+            if (!line.trim()) return;
+            const msg = JSON.parse(line);
+            if (msg.error) throw new Error(msg.message || 'Recipe search failed. Please try again.');
+            if (msg.done && Array.isArray(msg.recipes)) recipes = msg.recipes;
+            if (msg.recipe) {
+              got.push(msg.recipe);
+              if (!stale()) { world.recipes = [...got]; renderWorld(); }
+            }
+          };
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (stale()) { reader.cancel().catch(() => {}); return; } // ingredients changed; the server still saves this search
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+          }
+          handle(buf);
+          if (!recipes) {
+            if (!got.length) throw new Error("Recipe search stopped early. Please try again.");
+            recipes = got;
+          }
+        }
+      } catch (err) {
+        if (stale()) return;
+        // Keep any dishes that already arrived rather than throwing them away.
+        if (got.length) { Object.assign(world, { status: 'done', recipes: got, message: '' }); return renderWorld(); }
+        const message = err instanceof TypeError ? "Couldn't reach recipe search. Check your connection and try again." : err.message;
+        Object.assign(world, { status: 'error', recipes: [], message });
+        return renderWorld();
+      }
+      worldCache.set(key, recipes);
+      if (stale()) return;
+      Object.assign(world, { status: 'done', recipes, message: '' });
+      renderWorld();
+    }
+    $('#worldRetry').addEventListener('click', () => { world.key = ''; scheduleWorld(); renderWorld(); });
+
+    const worldHas = (i) => Boolean(i.pantryItem && pantry.has(i.pantryItem));
+    const worldScored = () => world.recipes.map((r) => {
+      const have = r.ingredients.filter(worldHas);
+      const missing = r.ingredients.filter((i) => !worldHas(i));
+      const kitchenOk = equip.size === 0 || r.equipment.every((e) => equip.has(e) || (e === 'hob' && equip.has('induction')));
+      const blocked = ((allergies.has('gluten') || allergies.has('coeliac')) && r.allergens.includes('gluten'))
+        || (allergies.has('nuts') && r.allergens.includes('nuts')) || (allergies.has('soy') && r.allergens.includes('soy'));
+      return { ...r, key: `world:${r.id}`, have, missing, kitchenOk, pct: Math.round((have.length / (r.ingredients.length || 1)) * 100),
+        suitable: (WORLD_DIET_OK[dietPref] || WORLD_DIET_OK.any).includes(r.diet) && !blocked };
+    });
+
+    const worldMethodHTML = (key) => {
+      const c = CONTENT.get(key);
+      if (!c) return `<p class="text-stone-500 flex items-center gap-2"><span class="spinner !w-5 !h-5" aria-hidden="true"></span> Loading method…</p>`;
+      return `<ol class="list-decimal pl-5 space-y-1.5 text-stone-600">${c.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` +
+        c.tipList.map((t) => `<p class="mt-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 px-3 py-2">💡 ${esc(t)}</p>`).join('');
+    };
+
+    const worldEquipRow = (r) => r.equipment.length
+      ? `<ul class="mt-3 flex flex-wrap gap-1.5" aria-label="Equipment needed">${r.equipment.map((e) => {
+          const ok = equip.size === 0 || equip.has(e) || (e === 'hob' && equip.has('induction'));
+          return `<li class="rounded-full px-2.5 py-0.5 text-sm ${ok ? 'bg-sky-50 text-sky-900 border border-sky-200' : 'bg-red-50 text-red-800 border border-red-200'}">${ok ? EQUIPMENT[e].icon : '✕ Needs'} ${esc(EQUIPMENT[e].name)}</li>`;
+        }).join('')}</ul>`
+      : `<p class="mt-3 text-stone-600">🔌 No cooking needed</p>`;
+
+    const worldShown = new Set(); // cards already on screen, so only new ones animate in
+    const worldCard = (r) => {
+      const fresh = !worldShown.has(r.id);
+      worldShown.add(r.id);
+      const allOnList = r.missing.every((m) => list.some((l) => l.name === normalise(m.item)));
+      const badge = WORLD_DIET_BADGE[r.diet];
+      return `
+        <article class="min-w-0 bg-white rounded-2xl border ${r.missing.length === 0 ? 'border-green-300' : 'border-stone-200'} overflow-hidden flex flex-col ${fresh ? 'animate-fade-up' : ''}">
+          <div class="h-28 bg-gradient-to-br from-sky-100 to-emerald-50 grid place-items-center text-6xl relative">
+            <span aria-hidden="true">${esc(r.emoji)}</span>
+            <span class="absolute top-3 left-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-semibold text-stone-700">${esc(r.course)}</span>
+            <span class="absolute top-3 right-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-medium text-stone-600">${esc(r.cuisine)}</span>
+            ${r.missing.length === 0 ? '<span class="absolute bottom-3 left-3 bg-green-600 text-white rounded-full px-3 py-0.5 text-sm font-semibold">✓ Ready now</span>' : ''}
+          </div>
+          <div class="p-5 flex flex-col flex-1">
+            <h3 class="text-lg font-bold">${esc(r.name)}</h3>
+            ${r.description ? `<p class="text-stone-600">${esc(r.description)}</p>` : ''}
+            <p class="mt-1 text-stone-500">⏱ ${r.time} min · 🍽 Serves ${r.serves} · ${r.ingredients.length} ingredients</p>
+            <div class="mt-3">
+              <div class="flex justify-between font-medium"><span>You have ${r.have.length}/${r.ingredients.length}</span><span class="${r.pct === 100 ? 'text-green-700' : 'text-orange-700'}">${r.pct}%</span></div>
+              <div class="mt-1 h-2 rounded-full bg-stone-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.pct}" aria-label="Ingredient match">
+                <div class="h-full rounded-full ${r.pct === 100 ? 'bg-green-500' : 'bg-orange-500'}" style="width:${r.pct}%"></div>
+              </div>
+            </div>
+            <ul class="mt-3 flex flex-wrap gap-1.5">
+              ${r.ingredients.map((i) => `<li class="rounded-full px-2.5 py-0.5 text-sm ${worldHas(i) ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-stone-100 text-stone-600 border border-stone-200'}">${worldHas(i) ? '✓' : '+'} ${esc(i.item)}${i.amount ? ` <span class="opacity-70">· ${esc(i.amount)}</span>` : ''}</li>`).join('')}
+            </ul>
+            ${worldEquipRow(r)}
+            ${nutritionPanel(r)}
+            <div class="mt-3 flex flex-wrap gap-1.5 text-sm">
+              ${badge ? `<span class="rounded-full px-2.5 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">${badge}</span>` : ''}
+              ${r.allergens.length
+                ? `<span class="rounded-full px-2.5 py-0.5 bg-red-50 text-red-800 border border-red-200">⚠️ Contains ${esc(r.allergens.join(', '))}</span>`
+                : `<span class="rounded-full px-2.5 py-0.5 bg-stone-100 text-stone-700 border border-stone-200">No common allergens listed</span>`}
+            </div>
+            <details class="mt-3 group" data-recipe="${esc(r.key)}">
+              <summary class="tap flex items-center cursor-pointer font-semibold text-orange-700 list-none">
+                <span class="group-open:hidden">▸ ${esc(methodLabel(r.key))}</span><span class="hidden group-open:inline">▾ Hide method</span>
+              </summary>
+              <div data-method-body>${worldMethodHTML(r.key)}</div>
+            </details>
+            <div class="mt-auto pt-4">
+              ${r.missing.length === 0
+                ? `<p class="tap flex items-center justify-center rounded-xl bg-green-50 text-green-800 font-semibold">✓ You can cook this now</p>`
+                : `<div class="grid grid-cols-[1fr_auto] gap-2">
+                     <button type="button" data-world-add="${esc(r.id)}" ${allOnList ? 'disabled' : ''}
+                       class="tap min-w-0 px-3 rounded-xl font-semibold ${allOnList ? 'bg-stone-100 text-stone-500' : 'bg-orange-600 text-white hover:bg-orange-700'}">
+                       ${allOnList ? '✓ On your list' : `Add ${r.missing.length} to list`}
+                     </button>
+                     <button type="button" data-world-order="${esc(r.id)}" class="tap px-4 rounded-xl border border-stone-300 bg-white font-semibold hover:bg-stone-100" aria-label="Order missing ingredients for ${esc(r.name)}">🚚 Order</button>
+                   </div>`}
+            </div>
+          </div>
+        </article>`;
+    };
+
+    const worldSkeleton = (n = 3) => Array.from({ length: n }, () => `
+      <div class="rounded-2xl border border-stone-200 bg-white overflow-hidden animate-pulse" aria-hidden="true">
+        <div class="h-28 bg-stone-100"></div>
+        <div class="p-5 space-y-3"><div class="h-5 w-2/3 rounded bg-stone-100"></div><div class="h-4 w-1/2 rounded bg-stone-100"></div><div class="h-16 rounded bg-stone-100"></div></div>
+      </div>`).join('');
+
+    function renderWorld() {
+      const wrap = $('#worldWrap');
+      wrap.classList.toggle('hidden', world.status === 'idle');
+      $('#worldRetry').classList.toggle('hidden', world.status !== 'error');
+      const grid = $('#worldGrid');
+      const status = $('#worldStatus');
+      if (world.status === 'idle') { grid.innerHTML = ''; worldShown.clear(); return; }
+      const loading = world.status === 'loading';
+      if (loading && !world.recipes.length) {
+        status.textContent = 'Searching cuisines worldwide for dishes that use your ingredients. Dishes appear here as they are found, usually within a few seconds.';
+        grid.innerHTML = worldSkeleton();
+        worldShown.clear();
+        return;
+      }
+      if (world.status === 'error') { status.textContent = world.message; grid.innerHTML = ''; worldShown.clear(); return; }
+
+      const all = worldScored().filter((r) => r.suitable);
+      const makeable = all.filter((r) => showAllEquip || r.kitchenOk);
+      const readyCount = makeable.filter((r) => r.missing.length === 0).length;
+      const shown = makeable
+        .filter((r) => course === 'all' || r.course === course)
+        .filter((r) => nutri === 'all' || nutriTags(r.nutrition)[nutri])
+        .filter((r) => filter === 'all' || (filter === 'ready' ? r.missing.length === 0 : r.missing.length > 0 && r.missing.length <= 2));
+      // Best match: ready-now dishes first, then the fewest extras, then the most of your ingredients used.
+      if (sortBy === 'match') shown.sort((a, b) => Math.min(a.missing.length, 4) - Math.min(b.missing.length, 4) || b.have.length - a.have.length);
+      if (sortBy === 'kcal') shown.sort((a, b) => a.nutrition.kcal - b.nutrition.kcal);
+      if (sortBy === 'protein') shown.sort((a, b) => b.nutrition.protein - a.nutrition.protein);
+
+      status.textContent = loading
+        ? `Found ${makeable.length} dish${makeable.length === 1 ? '' : 'es'} so far${readyCount ? `, ${readyCount} ready now` : ''}. Still searching…`
+        : !makeable.length
+        ? 'No dishes found that suit your diet and kitchen. Try adding a few more ingredients.'
+        : `${makeable.length} dish${makeable.length === 1 ? '' : 'es'} found${readyCount ? `, ${readyCount} ready now with what you have` : ''}.` +
+          (shown.length < makeable.length ? ` Showing ${shown.length || 'none'} with your filters.` : '');
+
+      const keepOpen = new Set([...grid.querySelectorAll('details[open]')].map((d) => d.dataset.recipe));
+      if (reopenRecipe) keepOpen.add(reopenRecipe);
+      grid.innerHTML = shown.map(worldCard).join('') + (loading ? worldSkeleton(Math.max(1, Math.min(2, 8 - world.recipes.length))) : '');
+      grid.querySelectorAll('details[data-recipe]').forEach((d) => {
+        if (keepOpen.has(d.dataset.recipe) && (CONTENT.has(d.dataset.recipe) || d.dataset.recipe === reopenRecipe)) d.open = true;
+      });
+    }
+
+    const worldById = (id) => worldScored().find((r) => r.id === id);
+    $('#worldGrid').addEventListener('toggle', async (e) => {
+      const d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.open || !d.dataset.recipe) return;
+      const key = d.dataset.recipe;
+      const r = worldById(key.replace(/^world:/, ''));
+      if (!r || CONTENT.has(key)) return;
+      if (!isEntitled()) {
+        d.open = false;
+        openGate({ recipe: key, mode: 'signup', reason: `Start your free month to see how to make ${r.name}, plus every other recipe. Includes 10 recipes, then £1.79 a month or £15 a year. Cancel anytime.` });
+        return;
+      }
+      try {
+        const data = await api('/api/world-recipes/open', { id: r.id, equipment: [...equip] });
+        if (data.error) throw new Error(data.message || "We couldn't load this method. Please try again.");
+        CONTENT.set(key, { method: '', tips: {}, steps: data.steps || [], tipList: data.tips || [] });
+        afterUnlock(key, data, d, worldMethodHTML);
+      } catch (err) { await unlockFailed(err, key, d); }
+    }, true);
+
+    $('#worldGrid').addEventListener('click', (e) => {
+      const add = e.target.closest('[data-world-add]');
+      if (add) {
+        const r = worldById(add.dataset.worldAdd); if (!r) return;
+        r.missing.forEach((m) => addToList(m.item));
+        saveList();
+        return;
+      }
+      const order = e.target.closest('[data-world-order]');
+      if (order) {
+        const r = worldById(order.dataset.worldOrder); if (!r) return;
+        openOrder(r.missing.map((m) => normalise(m.item)), `for ${r.name}`);
+        return;
+      }
+      const log = e.target.closest('[data-log-recipe]');
+      if (log) {
+        if (!isEntitled()) { openGate({ mode: 'signup', reason: 'Start your free month to log meals and track your calories and macros. Includes 10 recipes, then £1.79 a month or £15 a year.' }); return; }
+        const r = worldScored().find((x) => x.name === log.dataset.logRecipe); if (!r) return;
+        logTarget = r; logServings = 1;
+        $('#logRecipeName').textContent = r.name;
+        $('#logDate').max = today(); $('#logDate').value = diaryDay;
+        showError($('#logError'), '');
+        renderLogDialog();
+        $('#logDialog').showModal();
+      }
+    });
+
+    // ---------- Install as an app (PWA) ----------
+    function initInstall() {
+      if ('serviceWorker' in navigator) {
+        const reg = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+        if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
+      }
+      const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      const banner = $('#installBanner');
+      const btns = [...document.querySelectorAll('[data-install-btn]')];
+      const dismissed = () => Number(load('pc_install_dismissed', 0)) > Date.now() - 14 * 86_400_000;
+      const markInstalled = () => document.documentElement.classList.add('app-installed');
+      if (standalone) { markInstalled(); return; }
+      let deferred = null;
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const openBanner = (mode) => {
+        $('#installIos').classList.toggle('hidden', mode !== 'ios');
+        $('#installAndroid').classList.toggle('hidden', mode !== 'prompt');
+        $('#installOther').classList.toggle('hidden', mode !== 'other');
+        banner.classList.remove('hidden');
+      };
+      const install = async () => {
+        if (deferred) {
+          deferred.prompt();
+          const { outcome } = await deferred.userChoice.catch(() => ({}));
+          deferred = null;
+          banner.classList.add('hidden');
+          if (outcome === 'accepted') markInstalled();
+        } else openBanner(isIOS ? 'ios' : 'other');
+      };
+      btns.forEach((b) => b.addEventListener('click', () => {
+        if (b.closest('#mobileMenu') && $('#menuBtn').getAttribute('aria-expanded') === 'true') $('#menuBtn').click();
+        install();
+      }));
+      $('#installGo').addEventListener('click', install);
+      banner.querySelectorAll('[data-install-close]').forEach((b) => b.addEventListener('click', () => {
+        banner.classList.add('hidden'); save('pc_install_dismissed', Date.now());
+      }));
+      addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault(); deferred = e;
+        if (!dismissed()) setTimeout(() => openBanner('prompt'), 4000);
+      });
+      addEventListener('appinstalled', () => { deferred = null; markInstalled(); banner.classList.add('hidden'); toast('PantryChefGo is on your home screen.'); });
+      // iPhone and iPad have no install prompt, so show the Share → Add to Home Screen tip in Safari.
+      const safari = isIOS && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|gsa/i.test(navigator.userAgent);
+      if (safari && !dismissed()) setTimeout(() => openBanner('ios'), 4000);
+    }
+
+    // ---------- Init ----------
+    $('#year').textContent = new Date().getFullYear();
+    renderPantry();
+    renderEquip();
+    renderDiet();
+    renderCalcControls();
+    if (targets) { fillTargets(targets); showResult(null); }
+    renderDiary();
+    renderRecipes();
+    renderList();
+    renderCards();
+    initAccess();
+    initInstall();
+  })();
+  </script>
+  <!-- Install-as-app banner -->
+  <div id="installBanner" class="hidden fixed inset-x-3 z-50 sm:left-auto sm:right-4 sm:w-96" style="bottom: max(0.75rem, env(safe-area-inset-bottom))" role="dialog" aria-labelledby="installTitle">
+    <div class="relative bg-white rounded-2xl shadow-2xl border border-orange-200 p-4 flex gap-3 items-start">
+      <img src="/icons/logo-96.png" alt="" width="56" height="56" class="w-14 h-14 rounded-xl shrink-0" />
+      <div class="min-w-0 pr-6">
+        <p id="installTitle" class="font-bold">Add PantryChefGo to your home screen</p>
+        <div id="installAndroid" class="hidden">
+          <p class="text-sm text-stone-600">Open it like an app, full screen, in one tap.</p>
+          <button type="button" id="installGo" class="tap mt-2 inline-flex items-center px-4 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700">Install app</button>
+        </div>
+        <p id="installIos" class="hidden text-sm text-stone-600">Tap <span aria-label="the Share button" class="inline-flex items-center justify-center w-6 h-6 align-middle rounded bg-stone-100">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
+          in Safari, then <strong>Add to Home Screen</strong>.</p>
+        <p id="installOther" class="hidden text-sm text-stone-600">Open your browser's menu (<strong>⋮</strong> or <strong>⋯</strong>) and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>. Works best in Chrome, Edge or Safari.</p>
+      </div>
+      <button type="button" data-install-close class="tap absolute top-1 right-1 inline-flex items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100" aria-label="Not now">✕</button>
+    </div>
+  </div>
+</body>
+</html>
