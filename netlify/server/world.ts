@@ -2,7 +2,6 @@
 // suggests well-known dishes from any cuisine that fit, favouring ones they can cook right now.
 // Results are cached in Netlify Blobs, so the same search is instant and is only paid for once.
 import Anthropic from "@anthropic-ai/sdk";
-import { getStore } from "@netlify/blobs";
 import { createHash } from "node:crypto";
 
 export const EQUIPMENT_KEYS = ["hob", "induction", "oven", "grill", "microwave", "airfryer", "blender", "toaster", "slowcooker", "kettle"] as const;
@@ -32,7 +31,18 @@ export type SearchInput = { ingredients: string[]; diet: string; allergies: stri
 // Bump when the prompt or output shape changes, so old cached results are ignored.
 const CACHE_VERSION = "v4";
 const MAX_AGE_MS = 30 * 86_400_000;
-const store = () => getStore("world-recipes");
+const memoryCache = new Map<string, { value: unknown; expires: number }>();
+const store = () => ({
+  async get(key: string, opts?: { type?: string }) {
+    const item = memoryCache.get(key);
+    if (!item || item.expires < Date.now()) { memoryCache.delete(key); return null; }
+    return opts?.type === "json" ? item.value : JSON.stringify(item.value);
+  },
+  async setJSON(key: string, value: unknown) {
+    if (memoryCache.size > 500) memoryCache.clear();
+    memoryCache.set(key, { value, expires: Date.now() + 30 * 86_400_000 });
+  },
+});
 
 const DIET_RULES: Record<string, string> = {
   any: "No dietary restrictions.",
