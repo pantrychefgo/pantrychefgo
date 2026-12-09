@@ -298,7 +298,7 @@ export function runSearch(input: SearchInput, onDish: (r: WorldRecipe) => void =
     await Promise.all(saves);
     // Only keep complete answers, so a search that half-failed runs again next time.
     if (!failed) {
-      await s.setJSON(`search/${key}`, { at: Date.now(), recipes }).catch((err) => console.error("Couldn't cache world recipes", err));
+    if (s) await s.setJSON(`search/${key}`, { at: Date.now(), recipes }).catch((err) => console.error("Couldn't cache world recipes", err));
     }
     return recipes;
   })().finally(() => inFlight.delete(key));
