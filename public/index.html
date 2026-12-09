@@ -2523,8 +2523,9 @@
       const badge = WORLD_DIET_BADGE[r.diet];
       return `
         <article class="min-w-0 bg-white rounded-2xl border ${r.missing.length === 0 ? 'border-green-300' : 'border-stone-200'} overflow-hidden flex flex-col ${fresh ? 'animate-fade-up' : ''}">
-          <div class="h-28 bg-gradient-to-br from-sky-100 to-emerald-50 grid place-items-center text-6xl relative">
-            <span aria-hidden="true">${esc(r.emoji)}</span>
+          <div class="h-40 bg-gradient-to-br from-sky-100 to-emerald-50 grid place-items-center text-5xl relative overflow-hidden">
+        <span aria-hidden="true">${esc(r.emoji)}</span>
+        <img data-dish-img="${esc(r.name)}" data-dish-ing="${esc(r.ingredients?.[0]?.item || '')}" alt="${esc(r.name)}" loading="lazy" class="hidden absolute inset-0 w-full h-full object-cover" />
             <span class="absolute top-3 left-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-semibold text-stone-700">${esc(r.course)}</span>
             <span class="absolute top-3 right-3 bg-white/90 rounded-full px-3 py-0.5 text-sm font-medium text-stone-600">${esc(r.cuisine)}</span>
             ${r.missing.length === 0 ? '<span class="absolute bottom-3 left-3 bg-green-600 text-white rounded-full px-3 py-0.5 text-sm font-semibold">✓ Ready now</span>' : ''}
@@ -2618,6 +2619,34 @@
       grid.querySelectorAll('details[data-recipe]').forEach((d) => {
         if (keepOpen.has(d.dataset.recipe) && (CONTENT.has(d.dataset.recipe) || d.dataset.recipe === reopenRecipe)) d.open = true;
       });
+      grid.querySelectorAll('img[data-dish-img]').forEach(async (img) => {
+    const name = img.dataset.dishImg || '';
+    const ing = (img.dataset.dishIng || '').split(',')[0].trim();
+    window._dishImgCache = window._dishImgCache || new Map();
+    if (!window._dishImgCache.has(name)) {
+      window._dishImgCache.set(name, (async () => {
+        try {
+          const r1 = await fetch(['https://themealdb.com', 'api', 'json', 'v1', '1', 'search.php?s=' + encodeURIComponent(name)].join('/'));
+          const d1 = await r1.json();
+          if (d1?.meals?.[0]?.strMealThumb) return d1.meals[0].strMealThumb;
+          const lastWord = name.split(/\s+/).pop() || '';
+          if (lastWord.length > 3) {
+            const r2 = await fetch(['https://themealdb.com', 'api', 'json', 'v1', '1', 'search.php?s=' + encodeURIComponent(lastWord)].join('/'));
+            const d2 = await r2.json();
+            if (d2?.meals?.[0]?.strMealThumb) return d2.meals[0].strMealThumb;
+          }
+          if (ing) {
+            const r3 = await fetch(['https://themealdb.com', 'api', 'json', 'v1', '1', 'filter.php?i=' + encodeURIComponent(ing)].join('/'));
+            const d3 = await r3.json();
+            if (d3?.meals?.[0]?.strMealThumb) return d3.meals[0].strMealThumb;
+          }
+        } catch {}
+        return '';
+      })());
+    }
+    const url = await window._dishImgCache.get(name);
+    if (url) { img.src = url; img.classList.remove('hidden'); }
+  });
     }
 
     const worldById = (id) => worldScored().find((r) => r.id === id);
