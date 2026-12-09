@@ -276,14 +276,15 @@ export function runSearch(input: SearchInput, onDish: (r: WorldRecipe) => void =
     return existing.done;
   }
   const search: Search = { recipes: [], listeners: new Set([onDish]), done: Promise.resolve([]) };
-  const s = store();
+  let s: ReturnType<typeof store> | null = null;
+  try { s = store(); } catch {}
   const saves: Promise<unknown>[] = [];
   const add = (raw: Record<string, unknown>) => {
     const r = tidy(raw, input);
     if (!r || search.recipes.some((x) => x.name.toLowerCase() === r.name.toLowerCase() || sameDish(x, r))) return;
     search.recipes.push(r);
     remember(r);
-    saves.push(s.setJSON(`recipe/${r.id}`, r).catch((err) => console.error("Couldn't save world recipe", err)));
+    if (s) saves.push(s.setJSON(`recipe/${r.id}`, r).catch(() => {}));
     search.listeners.forEach((fn) => { try { fn(r); } catch { /* listener gone */ } });
   };
   search.done = (async () => {
