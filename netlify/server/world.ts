@@ -229,11 +229,9 @@ async function askClaude(input: SearchInput, ask: string, onDish: (raw: Record<s
   };
   try {
     const stream = client.messages.stream({
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-4-20250514",
       max_tokens: 12000,
-      output_config: { effort: "low" },
       system: SYSTEM,
-      messages: [{ role: "user", content: userMessage(input, ask) }],
     });
     stream.on("text", (t) => { buffer += t; if (t.includes("\n")) flush(false); });
     const message = await stream.finalMessage();
@@ -339,9 +337,8 @@ export async function getWorldMethod(recipe: WorldRecipe, equipment: string[]): 
     let response: Anthropic.Message;
     try {
       response = await client.messages.create({
-        model: "claude-opus-5-5",
+        model: "claude-sonnet-4-20250514",
         max_tokens: 8000,
-        output_config: { effort: "low", format: { type: "json_schema", schema: METHOD_SCHEMA as unknown as Record<string, unknown> } },
         system: METHOD_SYSTEM,
         messages: [{ role: "user", content: JSON.stringify(dish) }],
       });
