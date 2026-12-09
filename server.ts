@@ -1,13 +1,14 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import type Stripe from "stripe";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db } from "./db/index.ts";
 import { accounts, foodLog, profiles, recipeViews } from "./db/schema.ts";
 import {
-  PLANS, PaymentsUnavailableError, PlanId, billingPortalUrl,
-  createCheckout, getOrCreateCustomer, startPlanNow, stripe,
-  subscriptionSummary, type Customer,
+  FREE_RECIPE_LIMIT, PLANS, PaymentsUnavailableError, PlanId, TRIAL_DAYS,
+  billingPortalUrl, createCheckoutUrl, getPriceIds, planFromPrice,
+  startPlanNow, stripe,
 } from "./netlify/server/billing.ts";
 import { RECIPE_CONTENT } from "./netlify/server/recipes.ts";
 import {
@@ -143,8 +144,6 @@ function requireUser(req: express.Request): AuthUser {
   }
 }
 
-const FREE_RECIPE_LIMIT = 2;
-
 async function ensureAccount(user: AuthUser) {
   await db.insert(accounts).values({ userId: user.id, email: user.email })
     .onConflictDoUpdate({ target: accounts.userId, set: { email: user.email } });
@@ -152,7 +151,7 @@ async function ensureAccount(user: AuthUser) {
   return row;
 }
 
-async function resolveCustomer(user: AuthUser): Promise<{ row: typeof accounts.$inferSelect; customer: Customer | null }> {
+async function resolveCustomer(user: AuthUser): Promise<{ row: typeof accounts.$inferSelect; customer: Stripe.Customer | null }> {
   const row = await ensureAccount(user);
   if (row.stripeCustomerId) {
     try {
@@ -168,24 +167,40 @@ async function resolveCustomer(user: AuthUser): Promise<{ row: typeof accounts.$
   return { row, customer };
 }
 
+async function getOrCreateCustomer(user: AuthUser): Promise<Stripe.Customer> {
+  const { customer } = await resolveCustomer(user);
+  if (customer) return customer;
+  const created = await stripe().customers.create({ email: user.email, metadata: { user_id: user.id } });
+  await db.update(accounts).set({ stripeCustomerId: created.id }).where(eq(accounts.userId, user.id));
+  return created;
+}
 async function accountSummary(user: AuthUser) {
   const { customer } = await resolveCustomer(user);
-  const sub = await subscriptionSummary(customer);
+  let activeSub: Stripe.Subscription | null = null;
+  let hadSub = false;
+  if (customer) {
+    const subs = await stripe().subscriptions.list({ customer: customer.id, status: "all", limit: 10 });
+    hadSub = subs.data.length > 0;
+    activeSub = subs.data.find((s) => s.status === "active" || s.status === "trialing") ?? null;
+  }
   const views = await db.select({ recipe: recipeViews.recipe }).from(recipeViews).where(eq(recipeViews.userId, user.id));
   const viewed = views.map((v) => v.recipe);
+  const price = activeSub?.items.data[0]?.price;
+  const isActive = Boolean(activeSub);
   return {
     email: user.email,
-    state: sub.state,
-    isActive: sub.isActive,
-    plan: sub.plan,
-    trialEnd: sub.trialEnd,
-    currentPeriodEnd: sub.currentPeriodEnd,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    state: activeSub ? activeSub.status : hadSub ? "expired" : "free",
+    isActive,
+    plan: planFromPrice(price),
+    trialEnd: activeSub?.trial_end ? new Date(activeSub.trial_end * 1000).toISOString() : null,
+    currentPeriodEnd: activeSub?.current_period_end ? new Date(activeSub.current_period_end * 1000).toISOString() : null,
+    cancelAtPeriodEnd: Boolean(activeSub?.cancel_at_period_end),
+    hadSubscription: hadSub,
     recipesViewed: viewed,
     freeRecipesUsed: viewed.length,
     freeRecipesLimit: FREE_RECIPE_LIMIT,
-    freeRecipesRemaining: sub.isActive ? null : Math.max(0, FREE_RECIPE_LIMIT - viewed.length),
-    _sub: sub._sub,
+    freeRecipesRemaining: isActive ? null : Math.max(0, FREE_RECIPE_LIMIT - viewed.length),
+    _sub: activeSub,
   };
 }
 
@@ -196,8 +211,8 @@ function publicSummary(s: Awaited<ReturnType<typeof accountSummary>>) {
 
 app.get("/api/plans", (_req, res) => {
   res.json({
-    plans: Object.values(PLANS).map((p) => ({
-      id: p.id, name: p.name, amountPence: p.amountPence, currency: p.currency, interval: p.interval, trialDays: p.trialDays,
+    plans: Object.entries(PLANS).map(([id, p]) => ({
+      id, name: p.label, amountPence: p.amount, currency: "gbp", interval: p.interval, trialDays: TRIAL_DAYS,
     })),
     freeRecipesLimit: FREE_RECIPE_LIMIT,
   });
@@ -256,3 +271,141 @@ app.get("/api/food-log", async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+app.post("/api/food-log", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const b = req.body ?? {};
+    const [entry] = await db.insert(foodLog).values({
+      userId: user.id,
+      day: String(b.day || new Date().toISOString().slice(0, 10)),
+      meal: String(b.meal || "Snack"),
+      name: String(b.name || "Food"),
+      kcal: Math.round(Number(b.kcal) || 0),
+      protein: Number(b.protein) || 0,
+      carbs: Number(b.carbs) || 0,
+      fat: Number(b.fat) || 0,
+    }).returning();
+    res.json({ entry });
+  } catch (err) { next(err); }
+});
+
+app.delete("/api/food-log/:id", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const id = Number(req.params.id);
+    if (Number.isFinite(id)) {
+      await db.delete(foodLog).where(and(eq(foodLog.id, id), eq(foodLog.userId, user.id)));
+    }
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+app.post("/api/checkout", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const plan = req.body?.plan as PlanId;
+    if (!(plan in PLANS)) throw new HttpError(400, "invalid_plan", "Unknown plan.");
+    const summary = await accountSummary(user);
+    if (summary.isActive) throw new HttpError(409, "already_subscribed", "You already have an active subscription.");
+    const customer = await getOrCreateCustomer(user);
+    const prices = await getPriceIds();
+    const origin = `${req.protocol}://${req.get("host")}`;
+    const url = await createCheckoutUrl({
+      customer: customer.id,
+      priceId: prices[plan],
+      plan,
+      userId: user.id,
+      trial: !summary.hadSubscription,
+      origin,
+    });
+    res.json({ url });
+  } catch (err) { next(err); }
+});
+
+app.post("/api/recipe-access", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const recipe = (req.body?.recipe || "").trim();
+    const content = RECIPE_CONTENT[recipe];
+    if (!content) throw new HttpError(404, "unknown_recipe", "Recipe not found.");
+    const summary = await accountSummary(user);
+    if (summary.isActive || summary.recipesViewed.includes(recipe)) {
+      return res.json({ allowed: true, recipe, ...content, account: publicSummary(summary) });
+    }
+    if (summary.freeRecipesUsed >= FREE_RECIPE_LIMIT) {
+      throw new HttpError(402, "paywall", `Your ${FREE_RECIPE_LIMIT} free recipe methods have been used. Subscribe to unlock every recipe.`, {
+        account: publicSummary(summary),
+      });
+    }
+    await db.insert(recipeViews).values({ userId: user.id, recipe }).onConflictDoNothing();
+    res.json({ allowed: true, recipe, ...content, account: publicSummary(await accountSummary(user)) });
+  } catch (err) { next(err); }
+});
+
+app.get("/api/world-recipes/search", async (req, res, next) => {
+  try {
+    const input = parseSearch(req.query as Record<string, unknown>);
+    if (input.items.length === 0) {
+      return res.json({ dishes: [], cached: true, query: input.query, ingredients: [] });
+    }
+    const result = await cachedSearch(input, () => runSearch(input));
+    res.json({
+      dishes: result.dishes.map(publicRecipe),
+      cached: result.cached,
+      query: input.query,
+      ingredients: input.items,
+    });
+  } catch (err) { next(err); }
+});
+
+app.post("/api/world-recipes/open", async (req, res, next) => {
+  try {
+    requireUser(req);
+    const recipe = await getWorldRecipe(req.body?.id || "");
+    if (!recipe) throw new HttpError(404, "not_found", "This recipe has expired. Search again to see it.");
+    const equipment = (Array.isArray(req.body?.equipment) ? req.body.equipment : [])
+      .filter((e: unknown): e is string => typeof e === "string" && (EQUIPMENT_KEYS as readonly string[]).includes(e));
+    res.json(await getWorldMethod(recipe, equipment));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/subscription/start", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const plan = req.body?.plan as PlanId;
+    const summary = await accountSummary(user);
+    if (!summary._sub || summary.state !== "trialing") throw new HttpError(409, "not_trialing", "Your plan has already started.");
+    await startPlanNow(summary._sub, plan);
+    res.json(publicSummary(await accountSummary(user)));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/subscription/cancel-trial", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const summary = await accountSummary(user);
+    if (!summary._sub || summary.state !== "trialing") throw new HttpError(409, "not_trialing", "Only a free trial can be cancelled here.");
+    await stripe().subscriptions.cancel(summary._sub.id);
+    res.json(publicSummary(await accountSummary(user)));
+  } catch (err) { next(err); }
+});
+
+app.post("/api/billing-portal", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const customer = await getOrCreateCustomer(user);
+    const origin = `${req.protocol}://${req.get("host")}`;
+    res.json({ url: await billingPortalUrl(customer.id, origin) });
+  } catch (err) { next(err); }
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message, ...err.extra });
+  if (err instanceof WorldSearchError) return res.status(503).json({ error: "search_failed", message: err.message });
+  if (err instanceof PaymentsUnavailableError) return res.status(503).json({ error: "payments_unavailable", message: err.message });
+  console.error(err);
+  res.status(500).json({ error: "server_error", message: "Something went wrong. Please try again." });
+});
+
+const PORT = Number(process.env.PORT) || 3000;
+app.listen(PORT, () => console.log(`PantryChefGo running on port ${PORT}`));
