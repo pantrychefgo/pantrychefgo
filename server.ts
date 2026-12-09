@@ -36,6 +36,7 @@ class HttpError extends Error {
     this.code = code;
     this.extra = extra;
   }
+}
 app.get("/auth-client.js", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.type("application/javascript").send(`
