@@ -114,7 +114,6 @@ app.get("/auth-client.js", (_req, res) => {
       },
     };
     window.netlifyIdentity = identity;
-    export default identity;
   `);
 });
 
