@@ -414,6 +414,7 @@ app.post("/api/billing-portal", async (req, res, next) => {
 });
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error("SERVER ERR:", err);
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message, ...err.extra });
   if (err instanceof WorldSearchError) return res.status(503).json({ error: "search_failed", message: err.message });
   if (err instanceof PaymentsUnavailableError) return res.status(503).json({ error: "payments_unavailable", message: err.message });
