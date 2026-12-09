@@ -2039,8 +2039,8 @@
 
     async function initAccess() {
       applyAccess();
-      try { identity = await import('/auth-client.js'); }
-      catch { $('#gateErrorMsg').textContent = "Couldn't load sign-in. Check your connection and try again."; access.state = 'error'; applyAccess(); showPanel('error'); return; }
+      try { const m = await import('/auth-client.js?v=2'); identity = m.default || m; }
+  catch (err) { $('#gateErrorMsg').textContent = 'Sign-in error: ' + (err?.message || err); return; }
 
       // If Google sign-in fails or is cancelled, Identity comes back with #error=...&error_description=... in the address.
       let oauthReturn = null;
