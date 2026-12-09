@@ -118,10 +118,13 @@ app.get("/auth-client.js", (_req, res) => {
     }
 
     export const signup = login;
-
+export function onAuthChange(fn) {
+  on("login", (u) => fn("login", u));
+  on("logout", () => fn("logout", null));
+}
     const identity = {
       handleAuthCallback, getUser, currentUser: currentUserSync,
-      on, off, oauthLogin, logout, login, signup,
+      on, off, onAuthChange, oauthLogin, logout, login, signup,
       init() { setTimeout(() => emit("init", currentUser), 10); },
       open() { return oauthLogin("google"); },
       close() {},
@@ -354,7 +357,22 @@ app.post("/api/recipe-access", async (req, res, next) => {
     res.json({ allowed: true, recipe, ...content, account: publicSummary(await accountSummary(user)) });
   } catch (err) { next(err); }
 });
-
+app.get("/api/world-recipes", async (req, res, next) => {
+  try {
+    const input = parseSearch(req.query as Record<string, unknown>);
+    if (input.items.length === 0) {
+      return res.json({ recipes: [], cached: true, query: input.query, ingredients: [] });
+    }
+    const hit = await cachedSearch(input);
+    const recipes = hit ? hit.recipes : await runSearch(input, () => {});
+    res.json({
+      recipes: recipes.map(publicRecipe),
+      cached: Boolean(hit),
+      query: input.query,
+      ingredients: input.items,
+    });
+  } catch (err) { next(err); }
+});
 app.get("/api/world-recipes/search", async (req, res, next) => {
   try {
     const input = parseSearch(req.query as Record<string, unknown>);
