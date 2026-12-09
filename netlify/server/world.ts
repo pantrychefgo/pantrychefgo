@@ -242,7 +242,7 @@ async function askClaude(input: SearchInput, ask: string, onDish: (raw: Record<s
     if (err instanceof Anthropic.RateLimitError) throw new WorldSearchError("Recipe search is busy right now. Please try again in a minute.");
     if (err instanceof Anthropic.APIError) {
       console.error("World recipe search failed", err.status, err.message);
-      throw new WorldSearchError("Recipe search isn't available right now. Please try again shortly.");
+      new WorldSearchError(`Recipe search error: ${err instanceof Error ? err.message : String(err)}`)
     }
     throw err;
   }
