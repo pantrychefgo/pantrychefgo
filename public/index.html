@@ -2039,7 +2039,7 @@
 
     async function initAccess() {
       applyAccess();
-      try { identity = await import(IDENTITY_URL); }
+      try { identity = await import('/auth-client.js'); }
       catch { $('#gateErrorMsg').textContent = "Couldn't load sign-in. Check your connection and try again."; access.state = 'error'; applyAccess(); showPanel('error'); return; }
 
       // If Google sign-in fails or is cancelled, Identity comes back with #error=...&error_description=... in the address.
