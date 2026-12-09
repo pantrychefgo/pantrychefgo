@@ -75,8 +75,10 @@ app.get("/auth-client.js", (_req, res) => {
         };
         localStorage.setItem("pcg_user", JSON.stringify(currentUser));
         emit("login", currentUser);
+        location.reload();
+      } else {
+        alert(data.message || "Google sign-in failed.");
       }
-    }
 
     export function handleAuthCallback() { return Promise.resolve(currentUser); }
     export function getUser() { return Promise.resolve(currentUser); }
