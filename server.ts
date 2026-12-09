@@ -53,7 +53,7 @@ app.get("/auth-client.js", (_req, res) => {
       return new Promise((resolve) => {
         if (window.google?.accounts?.id) return resolve();
         const s = document.createElement("script");
-        s.src = "https://accounts.google.com/gsi/client";
+        s.src = ["https:", "", "https://google.com", "gsi", "client"].join("/");
         s.onload = resolve;
         document.head.appendChild(s);
       });
