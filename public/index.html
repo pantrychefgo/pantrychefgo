@@ -2041,7 +2041,6 @@
       applyAccess();
       try { const m = await import('/auth-client.js?v=2'); identity = m.default || m; }
   catch (err) { $('#gateErrorMsg').textContent = 'Sign-in error: ' + (err?.message || err); return; }
-
       // If Google sign-in fails or is cancelled, Identity comes back with #error=...&error_description=... in the address.
       let oauthReturn = null;
       try { oauthReturn = JSON.parse(sessionStorage.getItem(OAUTH_RETURN) || 'null'); sessionStorage.removeItem(OAUTH_RETURN); } catch {}
