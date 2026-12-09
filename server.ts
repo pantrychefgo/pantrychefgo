@@ -359,10 +359,11 @@ app.get("/api/world-recipes/search", async (req, res, next) => {
     if (input.items.length === 0) {
       return res.json({ dishes: [], cached: true, query: input.query, ingredients: [] });
     }
-    const result = await cachedSearch(input, () => runSearch(input));
+    const hit = await cachedSearch(input);
+    const recipes = hit ? hit.recipes : await runSearch(input, () => {});
     res.json({
-      dishes: result.dishes.map(publicRecipe),
-      cached: result.cached,
+      dishes: recipes.map(publicRecipe),
+      cached: Boolean(hit),
       query: input.query,
       ingredients: input.items,
     });
