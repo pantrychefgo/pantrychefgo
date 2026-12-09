@@ -36,20 +36,23 @@ class HttpError extends Error {
     this.code = code;
     this.extra = extra;
   }
-}
-
 app.get("/auth-client.js", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   res.type("application/javascript").send(`
     const listeners = {};
     let currentUser = null;
     try { currentUser = JSON.parse(localStorage.getItem("pcg_user") || "null"); } catch {}
     const emit = (ev, data) => (listeners[ev] || []).forEach(fn => fn(data));
 
+    if (currentUser) {
+      currentUser.jwt = () => Promise.resolve(currentUser.token?.access_token);
+    }
+
     function loadGsi() {
       return new Promise((resolve) => {
         if (window.google?.accounts?.id) return resolve();
         const s = document.createElement("script");
-        s.src = "https://google.com";
+        s.src = "https://accounts.google.com/gsi/client";
         s.onload = resolve;
         document.head.appendChild(s);
       });
@@ -74,46 +77,54 @@ app.get("/auth-client.js", (_req, res) => {
       }
     }
 
-    const identity = {
-      init() {
-        if (currentUser) {
-          currentUser.jwt = () => Promise.resolve(currentUser.token?.access_token);
-          setTimeout(() => emit("init", currentUser), 10);
-        } else {
-          setTimeout(() => emit("init", null), 10);
-        }
-      },
-      handleAuthCallback() {},
-      on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
-      off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter(f => f !== fn); },
-      currentUser() { return currentUser; },
-      async open() {
-        await loadGsi();
-        window.google.accounts.id.initialize({
-          client_id: ${JSON.stringify(GOOGLE_CLIENT_ID)},
-          callback: handleCredential,
+    export function handleAuthCallback() { return Promise.resolve(currentUser); }
+    export function getUser() { return Promise.resolve(currentUser); }
+    export function currentUserSync() { return currentUser; }
+    export function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }
+    export function off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter(f => f !== fn); }
+
+    export async function oauthLogin(provider) {
+      if (provider !== "google") throw new Error("Only Google sign-in is enabled.");
+      await loadGsi();
+      window.google.accounts.id.initialize({
+        client_id: ${JSON.stringify(GOOGLE_CLIENT_ID)},
+        callback: handleCredential,
+      });
+      const btn = document.getElementById("googleBtn");
+      if (btn && !btn.dataset.rendered) {
+        btn.dataset.rendered = "1";
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;justify-content:center;margin-top:8px;";
+        btn.insertAdjacentElement("afterend", wrap);
+        window.google.accounts.id.renderButton(wrap, {
+          theme: "outline", size: "large", width: 260, text: "continue_with"
         });
-        const boxes = Array.from(document.querySelectorAll("*")).filter(
-          el => el.children.length === 0 && el.textContent?.trim() === "Loading..."
-        );
-        const target = boxes[boxes.length - 1]?.parentElement;
-        if (target) {
-          target.innerHTML = '<div id="pcg-google-btn" style="display:flex;justify-content:center;padding:16px 0;"></div>';
-          window.google.accounts.id.renderButton(document.getElementById("pcg-google-btn"), {
-            theme: "outline", size: "large", width: 260, text: "continue_with"
-          });
-        } else {
-          window.google.accounts.id.prompt();
-        }
-      },
+      }
+      window.google.accounts.id.prompt();
+    }
+
+    export function logout() {
+      currentUser = null;
+      localStorage.removeItem("pcg_user");
+      emit("logout");
+      return Promise.resolve();
+    }
+
+    export function login() {
+      throw Object.assign(new Error("Please use Continue with Google above."), { status: 400 });
+    }
+
+    export const signup = login;
+
+    const identity = {
+      handleAuthCallback, getUser, currentUser: currentUserSync,
+      on, off, oauthLogin, logout, login, signup,
+      init() { setTimeout(() => emit("init", currentUser), 10); },
+      open() { return oauthLogin("google"); },
       close() {},
-      logout() {
-        currentUser = null;
-        localStorage.removeItem("pcg_user");
-        emit("logout");
-      },
     };
     window.netlifyIdentity = identity;
+    export default identity;
   `);
 });
 
