@@ -259,9 +259,11 @@ type Search = { recipes: WorldRecipe[]; listeners: Set<(r: WorldRecipe) => void>
 // Identical searches running at the same moment share the same AI calls.
 const inFlight = new Map<string, Search>();
 
-export async function cachedSearch(input: SearchInput): Promise<WorldRecipe[] | null> {
-  const hit = (await store().get(`search/${keyOf(input)}`, { type: "json" }).catch(() => null)) as { at: number; recipes: WorldRecipe[] } | null;
-  return hit && Date.now() - hit.at < MAX_AGE_MS && hit.recipes?.length ? hit.recipes : null;
+  export async function cachedSearch(input: SearchInput): Promise<CachedSearch | null> {
+  try {
+    const hit = (await store().get(`search/${keyOf(input)}`, { type: "json" })) as CachedSearch | null;
+    return hit && Date.now() - hit.at < MAX_AGE_MS && hit.recipes?.length ? hit : null;
+  } catch { return null; }
 }
 
 // Runs a fresh search. onDish is called for each dish as it's found; the result is every dish, best first.
@@ -305,7 +307,9 @@ export function runSearch(input: SearchInput, onDish: (r: WorldRecipe) => void =
 
 export async function getWorldRecipe(id: string): Promise<WorldRecipe | null> {
   if (!/^[a-f0-9]{20}$/.test(id)) return null;
-  return recent.get(id) ?? ((await store().get(`recipe/${id}`, { type: "json" })) as WorldRecipe | null);
+  try {
+    return recent.get(id) ?? ((await store().get(`recipe/${id}`, { type: "json" })) as WorldRecipe | null);
+  } catch { return recent.get(id) ?? null; }
 }
 
 // The card shows everything except the method, which is unlocked like any other recipe.
@@ -323,7 +327,8 @@ const methodsInFlight = new Map<string, Promise<WorldMethod>>();
 
 export async function getWorldMethod(recipe: WorldRecipe, equipment: string[]): Promise<WorldMethod> {
   const key = `method/${recipe.id}`;
-  const saved = (await store().get(key, { type: "json" }).catch(() => null)) as WorldMethod | null;
+  let saved: WorldMethod | null = null;
+  try { saved = (await store().get(key, { type: "json" })) as WorldMethod | null; } catch {}
   if (saved?.steps?.length) return saved;
   const existing = methodsInFlight.get(recipe.id);
   if (existing) return existing;
