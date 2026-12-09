@@ -532,7 +532,7 @@
             <p class="mt-1 text-stone-600"><span id="listRemaining">0</span> of <span id="listItems">0</span> items left to buy</p>
             <button id="orderList" type="button" class="tap mt-4 w-full px-4 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700">🚚 Order missing items online</button>
             <div class="mt-2 grid grid-cols-2 gap-2">
-              <button id="shareList" type="button" class="tap px-3 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Share</button>
+                <button id="shareList" type="button" class="tap px-3 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700">💬 WhatsApp</button>
               <button id="clearTicked" type="button" class="tap px-3 rounded-xl bg-white border border-stone-300 font-semibold hover:bg-stone-100">Clear ticked</button>
             </div>
             <p id="shareStatus" class="mt-2 text-stone-600 min-h-[1.6em]" aria-live="polite"></p>
@@ -1497,16 +1497,16 @@
       list.splice(+b.dataset.del, 1); saveList();
     });
     $('#clearTicked').addEventListener('click', () => { list = list.filter((l) => !l.done); saveList(); });
-    $('#shareList').addEventListener('click', async () => {
-      const remaining = list.filter((l) => !l.done);
-      const status = $('#shareStatus');
-      if (!remaining.length) { status.textContent = 'Nothing left to buy.'; return; }
-      const text = 'PantryChefGo grocery list:\n' + remaining.map((l) => '• ' + cap(l.name)).join('\n');
-      try {
-        if (navigator.share) { await navigator.share({ title: 'Grocery list', text }); status.textContent = ''; }
-        else { await navigator.clipboard.writeText(text); status.textContent = 'List copied to clipboard.'; }
-      } catch (err) { if (err?.name !== 'AbortError') status.textContent = 'Couldn’t share. Try copying manually.'; }
-    });
+    $('#shareList').addEventListener('click', () => {
+  const remaining = list.filter((l) => !l.done);
+  const status = $('#shareStatus');
+  if (!remaining.length) { status.textContent = 'Nothing left on your list to share.'; return; }
+  const total = $('#listTotal').textContent;
+  const lines = remaining.map((l) => `• ${l.name} — ${l.price ? '£' + l.price.toFixed(2) : 'est.'}`);
+  const text = `🛒 *PantryChefGo Shopping List*\n\n${lines.join('\n')}\n\n*Estimated basket total:* ${total}\nMade with https://pantrychefgo.com`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  status.textContent = 'Opened WhatsApp with your list & basket total.';
+});
 
     // ---------- Order online ----------
     const orderDialog = $('#orderDialog');
