@@ -35,8 +35,6 @@ class HttpError extends Error {
     this.code = code;
     this.extra = extra;
   }
-}
-
 // ---------- Drop-in Google Sign-In Client (Replaces Netlify Identity) ----------
 app.get("/auth-client.js", (_req, res) => {
   res.type("application/javascript").send(`
@@ -49,7 +47,7 @@ app.get("/auth-client.js", (_req, res) => {
       return new Promise((resolve) => {
         if (window.google?.accounts?.id) return resolve();
         const s = document.createElement("script");
-        s.src = "https://google.com";
+        s.src = "https://accounts.google.com/gsi/client";
         s.onload = resolve;
         document.head.appendChild(s);
       });
@@ -83,6 +81,7 @@ app.get("/auth-client.js", (_req, res) => {
           setTimeout(() => emit("init", null), 10);
         }
       },
+      handleAuthCallback() {},
       on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
       off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter(f => f !== fn); },
       currentUser() { return currentUser; },
@@ -92,7 +91,18 @@ app.get("/auth-client.js", (_req, res) => {
           client_id: ${JSON.stringify(GOOGLE_CLIENT_ID)},
           callback: handleCredential,
         });
-        window.google.accounts.id.prompt();
+        const boxes = Array.from(document.querySelectorAll("*")).filter(
+          el => el.children.length === 0 && el.textContent?.trim() === "Loading..."
+        );
+        const target = boxes[boxes.length - 1]?.parentElement;
+        if (target) {
+          target.innerHTML = '<div id="pcg-google-btn" style="display:flex;justify-content:center;padding:16px 0;"></div>';
+          window.google.accounts.id.renderButton(document.getElementById("pcg-google-btn"), {
+            theme: "outline", size: "large", width: 260, text: "continue_with"
+          });
+        } else {
+          window.google.accounts.id.prompt();
+        }
       },
       close() {},
       logout() {
