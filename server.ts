@@ -203,6 +203,83 @@ app.post("/api/world-recipes", async (req, res, next) => {
 app.get("/api/account", async (req, res, next) => {
   try { res.json(publicSummary(await accountSummary(requireUser(req)))); } catch (err) { next(err); }
 });
+app.get("/api/profile", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const [p] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
+    res.json({
+      profile: p ? {
+        sex: p.sex, age: p.age, heightCm: p.heightCm, weightKg: p.weightKg,
+        activity: p.activity, goal: p.goal, units: p.units,
+        targets: p.kcalTarget ? { kcal: p.kcalTarget, protein: p.proteinTarget, carbs: p.carbsTarget, fat: p.fatTarget } : null,
+        diet: p.diet, allergies: p.allergies, updatedAt: p.updatedAt,
+      } : null,
+    });
+  } catch (err) { next(err); }
+});
+
+app.put("/api/profile", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const b = req.body ?? {};
+    const values: Record<string, unknown> = { userId: user.id, updatedAt: new Date() };
+    for (const k of ["sex", "age", "heightCm", "weightKg", "activity", "goal", "units", "diet", "allergies"]) {
+      if (k in b) values[k] = b[k];
+    }
+    if (b.targets && typeof b.targets === "object") {
+      values.kcalTarget = b.targets.kcal ?? null;
+      values.proteinTarget = b.targets.protein ?? null;
+      values.carbsTarget = b.targets.carbs ?? null;
+      values.fatTarget = b.targets.fat ?? null;
+    } else if (b.targets === null) {
+      Object.assign(values, { kcalTarget: null, proteinTarget: null, carbsTarget: null, fatTarget: null });
+    }
+    const [saved] = await db.insert(profiles).values(values as typeof profiles.$inferInsert)
+      .onConflictDoUpdate({ target: profiles.userId, set: values }).returning();
+    res.json({ profile: saved });
+  } catch (err) { next(err); }
+});
+
+app.get("/api/food-log", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const from = typeof req.query.from === "string" ? req.query.from : "2000-01-01";
+    const to = typeof req.query.to === "string" ? req.query.to : "2099-12-31";
+    const entries = await db.select().from(foodLog)
+      .where(and(eq(foodLog.userId, user.id), gte(foodLog.day, from), lte(foodLog.day, to)))
+      .orderBy(asc(foodLog.createdAt));
+    res.json({ entries });
+  } catch (err) { next(err); }
+});
+
+app.post("/api/food-log", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const b = req.body ?? {};
+    const [entry] = await db.insert(foodLog).values({
+      userId: user.id,
+      day: String(b.day || new Date().toISOString().slice(0, 10)),
+      meal: String(b.meal || "Snack"),
+      name: String(b.name || "Food"),
+      kcal: Math.round(Number(b.kcal) || 0),
+      protein: Number(b.protein) || 0,
+      carbs: Number(b.carbs) || 0,
+      fat: Number(b.fat) || 0,
+    }).returning();
+    res.json({ entry });
+  } catch (err) { next(err); }
+});
+
+app.delete("/api/food-log/:id", async (req, res, next) => {
+  try {
+    const user = requireUser(req);
+    const id = Number(req.params.id);
+    if (Number.isFinite(id)) {
+      await db.delete(foodLog).where(and(eq(foodLog.id, id), eq(foodLog.userId, user.id)));
+    }
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
 
 app.post("/api/checkout", async (req, res, next) => {
   try {
