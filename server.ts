@@ -8,12 +8,12 @@ import {
   PLANS, PaymentsUnavailableError, PlanId, billingPortalUrl,
   createCheckout, getOrCreateCustomer, startPlanNow, stripe,
   subscriptionSummary, type Customer,
-} from "./netlify/server/stripe.ts";
-import { RECIPE_CONTENT } from "./netlify/server/recipes.ts";
+} from "./server/stripe.ts";
+import { RECIPE_CONTENT } from "./server/recipes.ts";
 import {
   EQUIPMENT_KEYS, WorldSearchError, cachedSearch, getWorldMethod,
   getWorldRecipe, parseSearch, publicRecipe, runSearch,
-} from "./netlify/server/world.ts";
+} from "./server/world.ts";
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
