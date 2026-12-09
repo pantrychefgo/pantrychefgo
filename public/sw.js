@@ -1,7 +1,7 @@
 // PantryChefGo service worker: lets the site install as an app and shows a friendly page when offline.
 // Pages always come from the network first, so people get updates as soon as the site is published.
 // Sign-in, payments and the app's own API are never cached.
-const VERSION = 'pcg-v99';
+const VERSION = 'pcg-v98';
 const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/favicon-32.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
